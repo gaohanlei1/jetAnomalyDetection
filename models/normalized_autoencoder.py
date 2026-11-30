@@ -47,6 +47,9 @@ def _make_activation(name: str) -> nn.Module:
         return nn.ReLU()
     if normalized == "leaky_relu":
         return nn.LeakyReLU(negative_slope=0.2)
+    if normalized == "leaky_relu_default":
+        # PyTorch default slope 0.01 (AnomalyCLR: "LeakyReLU with default slope").
+        return nn.LeakyReLU()
     if normalized == "silu":
         return nn.SiLU()
     if normalized == "gelu":

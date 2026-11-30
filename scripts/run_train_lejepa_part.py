@@ -531,13 +531,32 @@ class TrainLeJEPAParticleTransformer:
                 "rank": self.rank,
                 "world_size": self.world_size,
             }
-            self.bg_train_dataset = JetClassIterableDataset(
-                split_dir=self.train_dir,
-                labels_to_load=self.background_labels,
-                max_events=self.args.max_train_events,
-                infinite=True,
-                **dataset_kwargs,
-            )
+            if self.args.train_manifest:
+                # Benchmark mode: train on exactly the shared event manifest
+                # (same unique background jets as every other method).
+                from datasets.jetclass_streaming import (JetClassSegmentDataset,
+                                                         SegmentTupleStream,
+                                                         load_segment_manifest)
+                segments = load_segment_manifest(self.args.train_manifest, "train")
+                bad = sorted({s.label for s in segments if s.source != "injected"}
+                             - set(self.background_labels))
+                if bad:
+                    raise ValueError(f"Manifest contains non-background labels {bad}.")
+                self.bg_train_dataset = SegmentTupleStream(JetClassSegmentDataset(
+                    segments, self.particle_feature_names, self.args.max_num_particles,
+                    shuffle=True, infinite=True, seed=self.args.seed,
+                    rank=self.rank, world_size=self.world_size))
+                if self.is_main_process:
+                    print(f"Training on manifest {self.args.train_manifest}: "
+                          f"{self.bg_train_dataset.num_events} unique events.")
+            else:
+                self.bg_train_dataset = JetClassIterableDataset(
+                    split_dir=self.train_dir,
+                    labels_to_load=self.background_labels,
+                    max_events=self.args.max_train_events,
+                    infinite=True,
+                    **dataset_kwargs,
+                )
             self.bg_train_eval_dataset = JetClassIterableDataset(
                 split_dir=self.train_dir,
                 labels_to_load=self.background_labels,
@@ -559,6 +578,11 @@ class TrainLeJEPAParticleTransformer:
                 infinite=True,
                 **dataset_kwargs,
             )
+            if self.args.contamination_label:
+                if self.args.train_manifest:
+                    raise ValueError("--train-manifest already defines the training events "
+                                     "(including any injected signal); drop --contamination-*.")
+                self.bg_train_dataset = self._contaminate(self.bg_train_dataset)
             self.sg_dataset = (
                 JetClassIterableDataset(
                     split_dir=self.test_dir,
@@ -650,6 +674,37 @@ class TrainLeJEPAParticleTransformer:
             source=f"{self.dataset_name} dataset object",
         )
         self.pt_index = self.particle_feature_names.index("part_pt")
+
+    def _contaminate(self, base):
+        """Inject signal jets into the background TRAINING stream (benchmark
+        contamination study). Injected events come from the last 20% of the
+        signal class' train_100M shards (the benchmark "inject" role), which
+        the background-only stream never reads. A pool of
+        K = round(eps * N / (1 - eps)) distinct events (N =
+        --contamination-pool-background) is recycled, and every streamed event
+        is replaced by the next injected one with probability eps."""
+        from datasets.jetclass_streaming import (ContaminatedIterableDataset,
+                                                 JetClassSegmentDataset, make_label_segments)
+        label = self.args.contamination_label
+        if label in self.background_labels:
+            raise ValueError("The contamination label must not be a background label.")
+        eps = float(self.args.contamination_fraction)
+        n_bkg = int(self.args.contamination_pool_background)
+        k = int(round(eps * n_bkg / (1.0 - eps)))
+        if k <= 0:
+            return base
+        segments = make_label_segments(
+            self.train_dir, label, k, file_fraction=(0.8, 1.0),
+            seed=1000 + int(self.args.contamination_seed), random_offset=True,
+            source="injected")
+        inject = JetClassSegmentDataset(
+            segments, self.particle_feature_names, self.args.max_num_particles,
+            shuffle=True, infinite=True, seed=self.args.seed + 7,
+            rank=self.rank, world_size=self.world_size)
+        if self.is_main_process:
+            print(f"Contaminating the training stream with {label}: eps={eps:g}, "
+                  f"pool of {k} distinct events.")
+        return ContaminatedIterableDataset(base, inject, eps, seed=self.args.seed + 11)
 
     def build_node_datasets(self) -> None:
         """Report lazy dataset metadata without materializing any events."""
@@ -1252,6 +1307,19 @@ class TrainLeJEPAParticleTransformer:
         ).to(DEVICE)
 
         self._load_checkpoint_into_model(core_model)
+        if getattr(self.args, "compile", False):
+            # Compile the backbone submodules in place (nn.Module.compile keeps
+            # state_dict keys unchanged, so checkpoints stay loadable). The
+            # stochastic augmentations and losses stay eager. Input shapes are
+            # fixed (B x max_num_particles x F), so the graphs compile once.
+            for name in ("node_embedding", "pairwise_bias", "encoder",
+                         "cls_pooling", "representation_head"):
+                sub = getattr(core_model, name, None)
+                if sub is not None:
+                    sub.compile()
+            if self.is_main_process:
+                print("torch.compile: node_embedding, pairwise_bias, encoder, "
+                      "cls_pooling, representation_head")
 
         self.num_params = sum(
             parameter.numel()
@@ -2023,6 +2091,11 @@ class TrainLeJEPAParticleTransformer:
                 len(self.sg_dataset.filepaths) if self.sg_dataset is not None else 0
             ),
             "max_train_events": self.args.max_train_events,
+            "train_manifest": self.args.train_manifest,
+            "contamination_label": self.args.contamination_label,
+            "contamination_fraction": self.args.contamination_fraction,
+            "contamination_pool_background": self.args.contamination_pool_background,
+            "contamination_seed": self.args.contamination_seed,
             "max_val_events": self.args.max_val_events,
             "max_test_background_events": self.args.max_test_background_events,
             "max_test_signal_events": self.args.max_test_signal_events,
@@ -2679,6 +2752,12 @@ if __name__ == "__main__":
         default=False,
         help="Profile a short training window in the first epoch.",
     )
+    parser.add_argument(
+        "--compile",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="torch.compile the backbone submodules (fuses casts/norms/elementwise ops).",
+    )
     # Data.
     parser.add_argument(
         "--dataset",
@@ -2716,11 +2795,28 @@ if __name__ == "__main__":
             "Default: label_Wqq."
         ),
     )
+    parser.add_argument("--contamination-label", type=str, default=None,
+                        help="JetClass only: signal label injected into the background "
+                             "training stream (benchmark contamination study).")
+    parser.add_argument("--contamination-fraction", type=float, default=0.0,
+                        help="Per-event probability eps of an injected signal jet.")
+    parser.add_argument("--contamination-pool-background", type=int, default=1_000_000,
+                        help="N used to size the injected pool K = eps N / (1 - eps).")
+    parser.add_argument("--contamination-seed", type=int, default=0)
     parser.add_argument(
         "--max-num-particles",
         type=int,
         default=128,
         help="Maximum particles per jet; shorter jets are zero-padded by read_file.",
+    )
+    parser.add_argument(
+        "--train-manifest",
+        default=None,
+        help=(
+            "JetClass only: JSON event manifest ({'train': [segments]}) written "
+            "by benchmark/make_manifest.py. The training stream then cycles "
+            "over exactly these events (benchmark mode)."
+        ),
     )
     parser.add_argument(
         "--max-train-events",

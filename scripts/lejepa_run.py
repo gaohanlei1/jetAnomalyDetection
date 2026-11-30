@@ -119,3 +119,13 @@ class LeJEPARun:
             cls = self.model.forward_representation(batch["x_particles"].to(self.device, non_blocking=True),
                              padding_mask=batch["padding_mask"].to(self.device, non_blocking=True))
         return cls.float()
+
+    @torch.no_grad()
+    def encode_both(self, batch, *, precision=None):
+        """{"rep": representation-head output (the SIGReg space), "cls": the
+        pre-projector final CLS state (backbone embedding)}."""
+        with autocast_context(self.device, precision or self.precision):
+            cls = self.model(batch["x_particles"].to(self.device, non_blocking=True),
+                             padding_mask=batch["padding_mask"].to(self.device, non_blocking=True))
+            rep = self.model.representation_head(cls)
+        return {"rep": rep.float(), "cls": cls.float()}

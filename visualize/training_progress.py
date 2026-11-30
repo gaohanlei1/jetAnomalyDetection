@@ -75,7 +75,7 @@ def plot_progress(
             for step_idx in epoch_end_steps_np[::stride]:
                 ax.axvline(step_idx, color="gray", ls="--", lw=0.6, alpha=0.25)
 
-        ax.set_ylabel(title_map[key])
+        ax.set_ylabel(title_map.get(key, key.replace("_", " ").title()))
         if np.all(train_values > 0):
             ax.set_yscale("log")
         ax.legend()

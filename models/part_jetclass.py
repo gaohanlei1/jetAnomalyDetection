@@ -1,4 +1,5 @@
 import math
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from typing import Optional, List, Tuple, Dict
 
@@ -1132,10 +1133,14 @@ class MinimalParticleTransformer(nn.Module):
             and self.config.compute_dtype in {torch.float16, torch.bfloat16}
         )
 
-        with torch.autocast(
-            device_type=x.device.type,
-            dtype=self.config.compute_dtype,
-            enabled=use_autocast,
+        # use_internal_autocast=False must INHERIT the caller's autocast (the
+        # trainer wraps the forward in bf16 autocast). A nested
+        # torch.autocast(enabled=False) would switch it OFF and run the whole
+        # backbone in fp32 (no tensor cores; ~2-3x slower), which it did before.
+        with (
+            torch.autocast(device_type=x.device.type, dtype=self.config.compute_dtype)
+            if use_autocast
+            else nullcontext()
         ):
             h = self.node_embedding(node_x)
             if padding_mask is not None:
@@ -1241,10 +1246,14 @@ class ParticleTransformerClassifier(MinimalParticleTransformer):
             and self.config.compute_dtype in {torch.float16, torch.bfloat16}
         )
 
-        with torch.autocast(
-            device_type=x.device.type,
-            dtype=self.config.compute_dtype,
-            enabled=use_autocast,
+        # use_internal_autocast=False must INHERIT the caller's autocast (the
+        # trainer wraps the forward in bf16 autocast). A nested
+        # torch.autocast(enabled=False) would switch it OFF and run the whole
+        # backbone in fp32 (no tensor cores; ~2-3x slower), which it did before.
+        with (
+            torch.autocast(device_type=x.device.type, dtype=self.config.compute_dtype)
+            if use_autocast
+            else nullcontext()
         ):
             logits = self.classifier_head(cls)
 
@@ -2345,12 +2354,11 @@ class LeJEPASIGRegLoss(nn.Module):
         In code, this is implemented as mean squared error over all
         dimensions, views, and batch samples.
 
-    SIGReg:
-        All global and local view representations are mixed into one matrix:
-
-            embeddings = z_views.reshape(V * B, D)
-
-        Then SIGReg is computed on this full mixed set.
+    SIGReg (official LeJEPA): computed on each view's (B, D) batch
+    separately and averaged over all V global + local views,
+        L_sig = (1 / V) sum_v SIGReg(z_{v,:}).
+    Corrupted negatives are NOT part of it (they are pushed away by the
+    triplet loss and must not be pulled into the Gaussian).
     """
 
     def __init__(self, config: LeJEPALossConfig):
@@ -2389,14 +2397,13 @@ class LeJEPASIGRegLoss(nn.Module):
         global_anchor = invariant_z[:num_global_views].mean(dim=0, keepdim=True)
         invariant_loss = (invariant_z - global_anchor).pow(2).mean()
 
-        sigreg_z = z_views
-
-        num_views, batch_size, dim = sigreg_z.shape
-
-        # Mix every representation from every global/local view together.
-        sigreg_embeddings = sigreg_z.reshape(num_views * batch_size, dim)
-
-        sigreg_loss = self.sigreg_loss_fn(sigreg_embeddings)
+        # Official LeJEPA (Eq. 9 / released code): SIGReg on EACH view's batch,
+        # averaged over all global + local views (the slicing test takes the
+        # (V, B, D) tensor directly: same slices for every view, statistic per
+        # view, mean over views and slices). Every view, in particular each
+        # global view (closest to the clean jet), must be isotropic Gaussian on
+        # its own, not just the pooled mixture of views.
+        sigreg_loss = self.sigreg_loss_fn(z_views)
 
         total_loss = (
             self.config.invariant_weight * invariant_loss
@@ -3061,7 +3068,7 @@ class LeJEPASemiSupervisedTripletParticleTransformerRepresentation(
     ParticleTransformer trained jointly with four objectives:
 
         1. LeJEPA invariant loss on positive global/local views;
-        2. SIGReg on all positive-view representations;
+        2. SIGReg per positive view, averaged over views (official LeJEPA);
         3. triplet loss against corrupted negative views;
         4. categorical classification of the selected background classes.
 

@@ -1,0 +1,351 @@
+\documentclass{article}
+
+% ---------------------------------------------------------------------------
+% NeurIPS 2026 style. Default (no option) = anonymized Main Track submission
+% with line numbers. Switch to [preprint] for arXiv, [main, final] after
+% acceptance.
+% ---------------------------------------------------------------------------
+\PassOptionsToPackage{numbers, compress}{natbib}
+\usepackage{neurips_2026}
+% \usepackage[preprint]{neurips_2026}
+% \usepackage[main, final]{neurips_2026}
+
+\usepackage[utf8]{inputenc} % allow utf-8 input
+\usepackage[T1]{fontenc}    % use 8-bit T1 fonts
+\usepackage{hyperref}       % hyperlinks
+\usepackage{url}            % simple URL typesetting
+\usepackage{booktabs}       % professional-quality tables
+\usepackage{amsfonts}       % blackboard math symbols
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{nicefrac}       % compact symbols for 1/2, etc.
+\usepackage{microtype}      % microtypography
+\usepackage{xcolor}         % colors
+\usepackage{graphicx}
+\usepackage{multirow}
+
+% ---------------------------------------------------------------------------
+% Drafting helpers (remove before submission)
+% ---------------------------------------------------------------------------
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+\newcommand{\placeholder}[1]{\textcolor{gray}{#1}}
+
+% Notation
+\newcommand{\eps}{\epsilon}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\pT}{p_{\mathrm{T}}}
+\newcommand{\method}{LeJEPA-ParT}
+
+\title{Finding Anomalous Jets at Arbitrarily Low Signal Fraction\\with Self-Supervised Joint-Embedding Representations}
+% \todo{finalize title}
+
+\author{%
+  Anonymous Author(s) \\
+  Affiliation \\
+  Address \\
+  \texttt{email} \\
+}
+
+\begin{document}
+
+\maketitle
+
+% ===========================================================================
+\begin{abstract}
+% ===========================================================================
+Searches for new physics at the Large Hadron Collider increasingly rely on
+model-agnostic anomaly detection, yet the most powerful weakly supervised
+methods degrade sharply as the signal fraction approaches zero, precisely the
+regime in which discoveries are most likely to hide. We introduce
+\method{}, a self-supervised framework that learns jet representations from
+background data alone by combining a Particle Transformer backbone with the
+joint-embedding predictive objective and isotropic Gaussian regularization of
+LeJEPA~\citep{balestriero2025lejepa}. Physically motivated multi-view
+augmentations encode invariance to soft radiation, while synthetically
+corrupted, unphysical jets delineate the boundary of the background manifold.
+Because the learned latent space is regularized towards an isotropic
+Gaussian, simple nonparametric scores such as $k$-nearest-neighbour distances
+become principled density-based anomaly scores that are independent of the
+signal fraction. \placeholder{On the JetClass benchmark, \method{} achieves
+state-of-the-art performance among signal-agnostic methods across three
+background definitions and remains competitive with weakly supervised methods
+down to signal fractions of $10^{-5}$.} \todo{insert headline numbers}
+\end{abstract}
+
+% ===========================================================================
+\section{Introduction}
+\label{sec:intro}
+% ===========================================================================
+
+\paragraph{Motivation.}
+Despite the success of the Standard Model, many well-motivated extensions
+predict new phenomena that could appear as rare, unexpected patterns in
+collider data. Traditional searches target specific signal hypotheses, leaving
+large regions of theory space unexplored. Anomaly detection offers a
+complementary, model-agnostic strategy: rather than asking whether the data
+contain a particular signal, it asks whether the data contain anything that
+does not look like the known background. \todo{cite LHC Olympics / AD reviews}
+
+\paragraph{The low-signal-fraction challenge.}
+Existing approaches broadly fall into two families. Weakly supervised methods
+learn to discriminate a signal-enriched sample from a reference sample and can
+approach fully supervised performance when the signal fraction $\eps$ is
+large, but their performance collapses as $\eps \to 0$. Unsupervised methods
+are, by construction, independent of $\eps$, but their sensitivity depends
+entirely on the quality of the learned notion of ``typicality''.
+\placeholder{We argue that the key bottleneck for the latter family is
+representation quality, and that recent advances in self-supervised learning
+can close this gap.}
+
+\paragraph{Our approach.}
+We propose \method{}, which pairs the Particle Transformer
+(ParT)~\todo{cite ParT}, an attention-based architecture building on the
+Transformer~\citep{vaswani2017attention}, with the LeJEPA
+objective~\citep{balestriero2025lejepa}. \placeholder{Brief description of
+the multi-view augmentation, SIGReg, unphysical negatives, and kNN scoring.}
+
+\paragraph{Contributions.}
+Our main contributions are:
+\begin{itemize}
+  \item \placeholder{A self-supervised jet representation learning framework
+        that combines joint-embedding prediction with isotropic Gaussian
+        regularization and physics-informed augmentations.}
+  \item \placeholder{A principled, signal-fraction-independent anomaly score
+        derived from the geometry of the regularized latent space.}
+  \item \placeholder{A comprehensive and controlled JetClass benchmark of
+        unsupervised, self-supervised, and weakly supervised anomaly detection
+        methods under a unified data budget and preprocessing protocol.}
+  \item \placeholder{Extensive ablations isolating the contribution of each
+        component.}
+\end{itemize}
+
+% ===========================================================================
+\section{Related work}
+\label{sec:related}
+% ===========================================================================
+
+\paragraph{Anomaly detection in high-energy physics.}
+\placeholder{Autoencoder-based approaches (jet images, normalized
+autoencoders), density estimation, and Deep SVDD-style one-class methods.
+Discuss their signal-fraction independence and their limitations.}
+\todo{cite Farina et al., Heimel et al., NAE, Deep SVDD}
+
+\paragraph{Weakly supervised anomaly detection.}
+\placeholder{Classification Without Labels (CWoLa), idealized anomaly
+detection (IAD), CATHODE, R-ANODE, and boosted decision tree variants.
+Emphasize their dependence on $\eps$ and on resonant sidebands.}
+\todo{cite CWoLa, CATHODE, R-ANODE, Finke et al.}
+
+\paragraph{Self-supervised representation learning for jets.}
+\placeholder{Contrastive methods (JetCLR, AnomalyCLR), self-distillation
+(jBOT), masked particle modelling, and JEPA-style approaches for particle
+physics. Clarify how our unphysical negatives differ from the anomaly
+augmentations in AnomalyCLR.}
+\todo{cite JetCLR, AnomalyCLR, jBOT, MPM, HEP-JEPA}
+
+\paragraph{Joint-embedding predictive architectures.}
+\placeholder{JEPA family in vision and the theoretical motivation of
+LeJEPA~\citep{balestriero2025lejepa}: isotropic Gaussian embeddings minimize
+downstream risk and SIGReg removes the need for heuristics such as
+stop-gradient and teacher--student networks.}
+
+% ===========================================================================
+\section{Methodology}
+\label{sec:method}
+% ===========================================================================
+
+\placeholder{Overview paragraph and pipeline figure.}
+
+\begin{figure}[t]
+  \centering
+  \fbox{\rule[-.5cm]{0cm}{3.5cm} \rule[-.5cm]{0.9\linewidth}{0cm}}
+  \caption{\placeholder{Overview of \method{}. Jets are augmented into global
+  and local views by $\pT$-weighted particle dropping, encoded by a shared
+  ParT backbone, and trained with a prediction loss, SIGReg, and a triplet
+  loss against unphysical negatives. At test time, anomaly scores are
+  computed by $k$-nearest-neighbour distance in the latent space.}}
+  \label{fig:overview}
+\end{figure}
+
+\subsection{Problem setup}
+\label{sec:setup}
+\placeholder{Formalize the background-only training set
+$\mathcal{D}_B = \{x_i\}_{i=1}^{N}$, a test mixture with signal fraction
+$\eps$, and the goal of learning a score $s(x)$ that ranks signal above
+background without access to signal labels.}
+
+\subsection{Particle Transformer backbone}
+\label{sec:backbone}
+\placeholder{Particle-level input features, pairwise interaction features used
+as attention biases, class-token pooling, and the representation head. We use
+the official ParT configuration (embedding dimension 128, 8 layers, 8 heads).}
+
+\subsection{Physics-informed multi-view augmentation}
+\label{sec:views}
+\placeholder{$\pT$-weighted stochastic particle dropping via an exponential
+race: global views drop 0--30\% of the cumulative $\pT$ and local views drop
+30--75\%. Discuss the connection to infrared and collinear safety.}
+
+\subsection{Learning objective}
+\label{sec:objective}
+\placeholder{Prediction (invariance) loss pulling all view embeddings towards
+the global-view centroid, and the Sketched Isotropic Gaussian Regularization
+(SIGReg) applied per view.}
+\begin{equation}
+  \mathcal{L} = (1-\lambda)\,\mathcal{L}_{\mathrm{pred}}
+  + \lambda\,\frac{1}{V}\sum_{v=1}^{V}\mathrm{SIGReg}\!\left(z^{(v)}\right)
+  + \beta\,\mathcal{L}_{\mathrm{triplet}} .
+  \label{eq:loss}
+\end{equation}
+\todo{define each term precisely}
+
+\subsection{Unphysical negatives}
+\label{sec:negatives}
+\placeholder{Construction of corrupted jets (batch mixing, $\pT$ resampling,
+angular rotation/shuffling, PID shuffling) and the triplet loss that pushes
+them away from the background manifold.}
+
+\subsection{Anomaly scoring}
+\label{sec:scoring}
+\placeholder{$k$-nearest-neighbour distance to a background reference bank in
+the regularized latent space; connection to density estimation under an
+isotropic Gaussian prior; comparison with Mahalanobis distance.}
+
+% ===========================================================================
+\section{Experiments}
+\label{sec:experiments}
+% ===========================================================================
+
+\subsection{Experimental setup}
+\label{sec:exp-setup}
+
+\paragraph{Dataset.}
+\placeholder{JetClass: ten jet classes, official ParT preprocessing. Every
+method is trained on the same 10M unique background jets in a single pass.}
+\todo{cite JetClass}
+
+\paragraph{Benchmark tasks.}
+\placeholder{(i) QCD background; (ii) Standard Model cocktail background
+(QCD, $W\to qq$, $Z\to qq$, $t\to bqq$); (iii) leave-one-class-out over all
+ten classes.}
+
+\paragraph{Baselines.}
+\placeholder{Self-supervised (JetCLR, AnomalyCLR, jBOT), unsupervised (CNN
+autoencoder, NAE, Deep SVDD, high-level-feature kNN/Mahalanobis), weakly
+supervised (IAD-ParT, HL BDT), and supervised upper bounds.}
+
+\paragraph{Metrics.}
+\placeholder{AUC, maximum significance improvement (SIC), background
+rejection at fixed signal efficiency, and top-$k$ enrichment.}
+
+\subsection{Main results}
+\label{sec:results}
+
+\begin{table}[t]
+  \caption{\placeholder{Anomaly detection AUC on JetClass with QCD
+  background. Best signal-agnostic result in bold.}}
+  \label{tab:main}
+  \centering
+  \small
+  \begin{tabular}{lccccc}
+    \toprule
+    Method & $H\to b\bar{b}$ & $H\to c\bar{c}$ & $t\to b\ell\nu$ & \dots & Mean \\
+    \midrule
+    CNN AE        & -- & -- & -- & -- & -- \\
+    NAE           & -- & -- & -- & -- & -- \\
+    Deep SVDD     & -- & -- & -- & -- & -- \\
+    JetCLR        & -- & -- & -- & -- & -- \\
+    AnomalyCLR    & -- & -- & -- & -- & -- \\
+    jBOT          & -- & -- & -- & -- & -- \\
+    \midrule
+    \method{} (ours) & -- & -- & -- & -- & -- \\
+    \midrule
+    Supervised ParT (upper bound) & -- & -- & -- & -- & -- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\placeholder{Discussion of Table~\ref{tab:main}.}
+
+\subsection{Performance versus signal fraction}
+\label{sec:eps-scan}
+\placeholder{AUC/SIC as a function of $\eps$ for signal-agnostic and weakly
+supervised methods; identify the crossover point below which \method{}
+dominates.}
+
+\begin{figure}[t]
+  \centering
+  \fbox{\rule[-.5cm]{0cm}{4cm} \rule[-.5cm]{0.9\linewidth}{0cm}}
+  \caption{\placeholder{Anomaly detection performance versus signal fraction
+  $\eps$. Signal-agnostic methods are flat by construction; weakly supervised
+  methods degrade as $\eps\to 0$.}}
+  \label{fig:eps-scan}
+\end{figure}
+
+\subsection{Leave-one-class-out}
+\label{sec:loco}
+\placeholder{Heatmap over ten held-out classes; discuss physically similar
+pairs (e.g., shared two-prong substructure) for which moderate AUCs are
+expected.}
+
+% ===========================================================================
+\section{Ablation studies}
+\label{sec:ablation}
+% ===========================================================================
+
+\placeholder{We isolate the contribution of each component of \method{}.}
+
+\paragraph{Objective components.}
+\placeholder{Removing SIGReg, the triplet loss, or the known-background
+classification head.}
+
+\paragraph{SIGReg formulation.}
+\placeholder{Per-view versus pooled SIGReg; sensitivity to $\lambda$.}
+
+\paragraph{View configuration.}
+\placeholder{Number of global/local views and dropping ranges.}
+
+\paragraph{Embedding space and anomaly score.}
+\placeholder{Pre- versus post-projection embeddings; kNN with varying $k$
+versus Mahalanobis distance.}
+
+\paragraph{Backbone scale.}
+\placeholder{Scaling behaviour with ParT size.}
+
+% ===========================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+% ===========================================================================
+
+\placeholder{Summarize the method and the main findings. Discuss limitations
+(e.g., JetClass fidelity relative to full detector simulation, sensitivity to
+anomalies that are geometrically similar to background) and future work,
+including fine-tuning on collider data.}
+
+\begin{ack}
+\placeholder{Acknowledgments and funding disclosure (hidden automatically in
+the anonymized submission).}
+\end{ack}
+
+% ===========================================================================
+% References
+% ===========================================================================
+{
+\small
+\bibliographystyle{plainnat}
+\bibliography{references}
+}
+
+% ===========================================================================
+\appendix
+\section{Technical appendices and supplementary material}
+\label{app:supp}
+\placeholder{Implementation details, full hyperparameter tables for all
+methods, per-class results, and additional figures.}
+
+% ===========================================================================
+% NeurIPS paper checklist (required). Add checklist.tex from the official
+% template to this folder.
+\IfFileExists{checklist.tex}{\newpage\input{checklist.tex}}{}
+
+\end{document}
