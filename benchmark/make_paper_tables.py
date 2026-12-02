@@ -146,27 +146,22 @@ def main():
     cw["representation"] = cw.get("representation", "rep")
     cw["representation"] = cw["representation"].fillna("rep")
     eps = a.eps.split(",")
-    common = (r"Each cell is AUC (\%) / maximum SIC $\epsilon_S/\sqrt{\epsilon_B}$ "
-              r"($\epsilon_B\geq10^{-4}$, so SIC $\leq 100$). Signal-agnostic methods use their "
-              r"pre-declared score (Sec.~\ref{sec:protocol}); weakly supervised methods are shown at two "
-              r"signal fractions (full scan in Fig.~\ref{FIG}). Bold: best; underline: second best; AUC "
-              r"and SIC ranked separately within each block (SIC values $\leq1.0$ not marked). $^\dagger$IAD-ParT trained with the true labels of the same jets at "
-              r"$\eps=10^{-2}$. $^\ddagger$Official JetClass-pretrained ParT classifier (labelled-signal ceiling).")
+    common = (r"Columns are signals. Each cell is AUC (\%) / maximum SIC. "
+              r"Bold: best; underline: second best. "
+              r"$^\dagger$IAD-ParT trained with the true labels of the same jets at "
+              r"$\eps=10^{-2}$. $^\ddagger$Official JetClass-pretrained ParT classifier (labeled-signal ceiling).")
 
     sm4_sigs = [s for s in SIGS if s in set(un[un.task == "sm4"].signal)]
     print(table(un, cw, lambda c: ("sm4", c), sm4_sigs, [TEX[s] for s in sm4_sigs], eps,
-                r"Anomaly detection on the SM4 task (background: QCD, $W$, $Z$, $t\to bqq'$; signal: each "
-                r"of the six other classes). " + common.replace("FIG", "fig:eps-scan-sm4"), "tab:sm4", "scriptsize"))
+                r"\textbf{Anomaly detection on the SM4 task.} " + common.replace("FIG", "fig:eps-scan-sm4"), "tab:sm4", "scriptsize"))
     print()
     loco = [c for c in LOCO if f"loco_{c}" in set(un.task)]
     print(table(un, cw, lambda c: (f"loco_{c}", c), loco, [TEX[c] for c in loco], eps,
-                r"Leave-one-class-out (LOCO): the column names the held-out class, which is the signal; "
-                r"the other nine classes form the background. " + common.replace("FIG", "fig:eps-scan-loco"), "tab:loco", "tiny"))
+                r"\textbf{Anomaly detection on LOCO task.} " + common.replace("FIG", "fig:eps-scan-loco"), "tab:loco", "tiny"))
     print()
     qcd_sigs = [s for s in SIGS if s in set(un[un.task == "qcd"].signal)]
     print(table(un, cw, lambda c: ("qcd", c), qcd_sigs, [TEX[s] for s in qcd_sigs], eps,
-                r"Anomaly detection on the QCD-background task (background: QCD; signal: each of the nine "
-                r"other JetClass classes). " + common.replace("FIG", "fig:eps-scan"), "tab:qcd", "scriptsize", sep="1.7pt"))
+                r"\textbf{Anomaly detection on the QCD task.} " + common.replace("FIG", "fig:eps-scan"), "tab:qcd", "scriptsize", sep="1.7pt"))
 
 
 if __name__ == "__main__":
