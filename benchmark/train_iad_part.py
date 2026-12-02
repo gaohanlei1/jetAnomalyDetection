@@ -7,8 +7,12 @@ K = round(eps * N / (1 - eps)), so eps = S / (S + B) inside the mixture.
 the same events (fully supervised ceiling at the same data budget).
 
 ParT hyper-parameters are the official JetClass ones (example_ParticleTransformer.py,
-train_JetClass.sh): Ranger (RAdam + Lookahead), lr 1e-3, batch 512,
-weaver ``flat+decay`` schedule, mixed precision (bf16 here). Training is one pass
+train_JetClass.sh): Ranger (RAdam + Lookahead), batch 512, weaver ``flat+decay``
+schedule (kept), mixed precision (bf16 here). Start LR: official 1e-3 for true labels;
+1e-4 for WEAK labels -- at 1e-3 the weak-label fit stays at the trivial prior
+solution (validation loss at ln 2; qcd/Hbb eps=1e-2: AUC 0.79), at 1e-4 it learns the
+signal (val loss 0.6917 < ln 2 = 0.6931, AUC 0.98). The choice is supported by the
+weak-label validation loss, which needs no signal truth labels. Training is one pass
 over the common 10M pool (5M mixture + K signal vs 5M reference; ~19.5k steps
 at batch 512) split into 20 schedule epochs. The FINAL model is scored (no
 checkpoint selection): every jet is seen once, so there is no overfitting to
@@ -46,8 +50,12 @@ def main():
                    help="Schedule epochs (flat+decay, validation/model selection); the common "
                         "jet budget is split evenly over them.")
     p.add_argument("--batch-size", type=int, default=512)
-    p.add_argument("--lr", type=float, default=1e-3)
+    p.add_argument("--lr", type=float, default=None,
+                   help="Start LR of the official Ranger flat+decay schedule. Default: 1e-3 (official) "
+                        "for --label-mode truth, 1e-4 for weak labels (see module docstring).")
     args = p.parse_args()
+    if args.lr is None:
+        args.lr = 1e-3 if args.label_mode == "truth" else 1e-4
     signal = args.signal if args.signal.startswith("label_") else C.FROM_SHORT[args.signal]
     # The mixture contamination IS the weak-supervision signal.
     args.contamination_label, args.contamination_fraction = signal, args.signal_fraction

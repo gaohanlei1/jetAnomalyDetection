@@ -34,9 +34,9 @@
 \newcommand{\eps}{\epsilon}
 \newcommand{\R}{\mathbb{R}}
 \newcommand{\pT}{p_{\mathrm{T}}}
-\newcommand{\method}{LeJEPA-ParT}
+\newcommand{\method}{LeJet}
 
-\title{Finding Anomalous Jets at Arbitrarily Low Signal Fraction\\with Self-Supervised Joint-Embedding Representations}
+\title{LeJet}
 % \todo{finalize title}
 
 \author{%
@@ -78,13 +78,20 @@ down to signal fractions of $10^{-5}$.} \todo{insert headline numbers}
 % ===========================================================================
 
 \paragraph{Motivation.}
-Despite the success of the Standard Model, many well-motivated extensions
+Despite the success of the Standard Model, many well-motivated new theories
 predict new phenomena that could appear as rare, unexpected patterns in
 collider data. Traditional searches target specific signal hypotheses, leaving
-large regions of theory space unexplored. Anomaly detection offers a
-complementary, model-agnostic strategy: rather than asking whether the data
-contain a particular signal, it asks whether the data contain anything that
-does not look like the known background. \todo{cite LHC Olympics / AD reviews}
+large regions of theory space unexplored. Instead, anomaly detection offers a 
+quick way to discover new patterns unseen in known data, and thus accelerates 
+the process of discovering new signals.
+
+The Standard Model already produces many distinct types of jets.
+Light-quark and gluon jets, and boosted $W$, $Z$, top-quark, and Higgs
+decays. A detector meant to find \emph{new} physics should therefore treat
+this whole catalogue of known jets as background, and flag only jets that
+belong to none of them. Once deployed, it faces such a multi-class
+background together with an unknown number of possible signals, each at
+an unknown and most likely tiny rate~\citep{kasieczka2021lhco}. 
 
 \paragraph{The low-signal-fraction challenge.}
 Existing approaches broadly fall into two families. Weakly supervised methods
@@ -99,7 +106,7 @@ can close this gap.}
 
 \paragraph{Our approach.}
 We propose \method{}, which pairs the Particle Transformer
-(ParT)~\todo{cite ParT}, an attention-based architecture building on the
+(ParT)~\citep{qu2022part}, an attention-based architecture building on the
 Transformer~\citep{vaswani2017attention}, with the LeJEPA
 objective~\citep{balestriero2025lejepa}. \placeholder{Brief description of
 the multi-view augmentation, SIGReg, unphysical negatives, and kNN scoring.}
@@ -124,30 +131,82 @@ Our main contributions are:
 \label{sec:related}
 % ===========================================================================
 
-\paragraph{Anomaly detection in high-energy physics.}
-\placeholder{Autoencoder-based approaches (jet images, normalized
-autoencoders), density estimation, and Deep SVDD-style one-class methods.
-Discuss their signal-fraction independence and their limitations.}
-\todo{cite Farina et al., Heimel et al., NAE, Deep SVDD}
+\paragraph{Weakly supervised detection.}
+Classification without labels (CWoLa)~\citep{metodiev2017cwola} trains a
+classifier to separate two mixed samples with different signal proportions;
+with unlimited data, the optimal such classifier is as good as a fully
+supervised one. In resonance searches, the two samples are a signal region
+and its sidebands~\citep{collins2018cwolahunting,collins2019bumphunt}, and
+ANODE, CATHODE, CURTAINs, and
+R-ANODE~\citep{nachman2020anode,hallin2022cathode,raine2023curtains,das2023ranode}
+interpolate the background into the signal region from the sidebands. All of
+them approximate the \emph{idealized anomaly detector}
+(IAD)~\citep{hallin2022cathode}, which separates the mixed sample from a perfectly
+modeled background sample. Single jets have no sidebands, so we evaluate this
+family at its idealized limit, with a ParT~\citep{qu2022part} and with a
+boosted-decision-tree ensemble~\citep{finke2024backtoroots}. As the signal
+fraction $\eps$ decreases, however, the mixture and reference samples become
+indistinguishable and performance approaches
+random~\citep{metodiev2017cwola,collins2021comparing}. A new-physics signal
+that has escaped dedicated searches is likely to be at least this rare, so a
+detector whose sensitivity vanishes with $\eps$ is unreliable.
 
-\paragraph{Weakly supervised anomaly detection.}
-\placeholder{Classification Without Labels (CWoLa), idealized anomaly
-detection (IAD), CATHODE, R-ANODE, and boosted decision tree variants.
-Emphasize their dependence on $\eps$ and on resonant sidebands.}
-\todo{cite CWoLa, CATHODE, R-ANODE, Finke et al.}
+\paragraph{Unsupervised anomaly detection.}
+Signal-agnostic detectors are trained on background alone, so their output
+does not depend on $\eps$. Autoencoders~\citep{farina2020autoencoders,heimel2019qcdorwhat}
+learn to reconstruct QCD jets and use the reconstruction error as the anomaly
+score, but this error measures how \emph{complex} a jet is rather than how
+\emph{rare}: trained on top jets, an autoencoder fails to flag the simpler
+QCD jets~\citep{finke2021autoencoders}. The normalized autoencoder
+(NAE)~\citep{yoon2021nae,dillon2023nae} corrects this by raising the energy of
+well-reconstructed inputs sampled with Langevin dynamics, at the cost of
+unstable training. Deep SVDD~\citep{ruff2018deepsvdd} maps normal data into a
+minimal hypersphere and scores the distance to its center. These detectors
+were developed almost exclusively with QCD as the only background and with
+anomalies that have more prongs or constituents than QCD jets. There, a score
+that tracks complexity is hard to tell apart from one that tracks rarity, and
+it is likely to fail once the background already contains multi-prong $W$,
+$Z$, and top jets.
 
-\paragraph{Self-supervised representation learning for jets.}
-\placeholder{Contrastive methods (JetCLR, AnomalyCLR), self-distillation
-(jBOT), masked particle modelling, and JEPA-style approaches for particle
-physics. Clarify how our unphysical negatives differ from the anomaly
-augmentations in AnomalyCLR.}
-\todo{cite JetCLR, AnomalyCLR, jBOT, MPM, HEP-JEPA}
+\paragraph{Self-supervised representations.}
+A second line of work learns a jet representation without labels and then
+scores anomalies in that space. JetCLR~\citep{dillon2022jetclr} adapts
+SimCLR~\citep{chen2020simclr}: two augmented views of a jet are pulled
+together and other jets are pushed apart. Invariance alone, however, does not
+tell the representation which jets are rare; a weakly supervised classifier
+on such a latent space ``hits random performance at a signal fraction of just
+below $10^{-2}$''~\citep{dillon2022selfsupervisedad}.
+AnomalyCLR~\citep{dillon2024anomalyclr} additionally pushes each background
+event away from copies with extra objects or rescaled momenta, and scores
+with an autoencoder on the representation. These negatives are chosen ``to
+mimic very general features that anomalous events might have'', so they
+inject a signal prior; DarkCLR~\citep{favaro2025darkclr}, for example, drops
+constituents because semi-visible jets have fewer of them.
+jBOT~\citep{tsoi2026jbot} adapts the self-distillation of
+iBOT~\citep{zhou2022ibot,caron2021dino}: a student sees a masked jet and
+predicts the outputs of an exponential-moving-average teacher that sees the
+whole jet, and anomalies are scored by $k$NN distance. It needs no signal
+prior but relies on teacher--student heuristics to avoid collapse.
+Large-scale pretraining on
+JetClass~\citep{golling2024mpm,bardhan2025hepjepa,harris2025rs3l} has so far
+targeted tagging and weakly supervised fine-tuning. Across this line of work,
+every signal-agnostic detector is trained on a single background, QCD or one
+fixed Standard Model mixture, and validated on a few chosen signals, which
+does not show whether it carries over to a generic search for new physics.
 
 \paragraph{Joint-embedding predictive architectures.}
-\placeholder{JEPA family in vision and the theoretical motivation of
-LeJEPA~\citep{balestriero2025lejepa}: isotropic Gaussian embeddings minimize
-downstream risk and SIGReg removes the need for heuristics such as
-stop-gradient and teacher--student networks.}
+JEPAs learn by predicting the embedding of one view of an input from another
+view~\citep{assran2023ijepa}. LeJEPA~\citep{balestriero2025lejepa} shows that
+an isotropic Gaussian embedding minimizes downstream prediction risk and
+enforces it with SIGReg, which removes heuristics such as stop-gradient and
+moving-average teachers. \method{} brings this objective to jets. Its views
+preferentially drop soft particles; SIGReg makes Euclidean $k$NN distances
+reflect background density without an additional density model; its
+unphysical negatives corrupt the internal consistency of background jets
+instead of mimicking a hypothesized signal; and it is trained on a background
+of many known jet classes at once, the setting a new-physics search actually
+faces, where a more diverse background should help a detector rather than
+hurt it.
 
 % ===========================================================================
 \section{Methodology}
@@ -155,17 +214,6 @@ stop-gradient and teacher--student networks.}
 % ===========================================================================
 
 \placeholder{Overview paragraph and pipeline figure.}
-
-\begin{figure}[t]
-  \centering
-  \fbox{\rule[-.5cm]{0cm}{3.5cm} \rule[-.5cm]{0.9\linewidth}{0cm}}
-  \caption{\placeholder{Overview of \method{}. Jets are augmented into global
-  and local views by $\pT$-weighted particle dropping, encoded by a shared
-  ParT backbone, and trained with a prediction loss, SIGReg, and a triplet
-  loss against unphysical negatives. At test time, anomaly scores are
-  computed by $k$-nearest-neighbour distance in the latent space.}}
-  \label{fig:overview}
-\end{figure}
 
 \subsection{Problem setup}
 \label{sec:setup}
@@ -220,73 +268,387 @@ isotropic Gaussian prior; comparison with Mahalanobis distance.}
 \label{sec:exp-setup}
 
 \paragraph{Dataset.}
-\placeholder{JetClass: ten jet classes, official ParT preprocessing. Every
-method is trained on the same 10M unique background jets in a single pass.}
-\todo{cite JetClass}
+We use JetClass~\citep{qu2022part}, a simulated dataset of large-radius
+jets in ten classes:
+light-quark/gluon jets (QCD), boosted $H\to b\bar b$, $H\to c\bar c$,
+$H\to gg$, $H\to 4q$, $H\to \ell\nu qq'$, $W\to qq'$, $Z\to q\bar q$,
+$t\to bqq'$, and $t\to b\ell\nu$. Each jet is a set of up to 128 constituent
+particles with kinematics, track displacement, charge, and particle
+identification. All methods read the jets through one shared loader that
+applies the official ParT/weaver selection;
+method-specific preprocessing, such as re-centering on the $\pT$ centroid or
+pixelization into jet images, is applied separately and specifically inside each 
+method pipeline. Every method is trained on the same pool
+of 10M unique background jets drawn randomly from the JetClass training split of 100M jets in total. 
+Weak supervision splits this same pool into two
+halves of 5M jets, a background-signal mixture and a
+pure-background reference. Validation uses the
+official validation split, and all results are evaluated on one fixed test
+set of 100k jets per class from the official test split.
 
 \paragraph{Benchmark tasks.}
-\placeholder{(i) QCD background; (ii) Standard Model cocktail background
-(QCD, $W\to qq$, $Z\to qq$, $t\to bqq$); (iii) leave-one-class-out over all
-ten classes.}
-
-\paragraph{Baselines.}
-\placeholder{Self-supervised (JetCLR, AnomalyCLR, jBOT), unsupervised (CNN
-autoencoder, NAE, Deep SVDD, high-level-feature kNN/Mahalanobis), weakly
-supervised (IAD-ParT, HL BDT), and supervised upper bounds.}
-
-\paragraph{Metrics.}
-\placeholder{AUC, maximum significance improvement (SIC), background
-rejection at fixed signal efficiency, and top-$k$ enrichment.}
-
-\subsection{Main results}
-\label{sec:results}
+The benchmark, as shown in Table~\ref{tab:tasks}, consists of three families of tasks of varying information. In every task, the background
+classes are mixed in equal proportions. For weakly supervised methods that require mixture samples, we inject, train and evaluate on only 1 signal class at a time and train a checkpoint from scratch.
+\begin{itemize}
+  \item \textbf{SM4} (1 task). Four hadronic Standard Model classes form the 
+        background, including QCD, $W\to qq'$, $Z\to q\bar q$,
+        and $t\to bqq'$. The anomalies are the five Higgs classes and
+        $t\to b\ell\nu$. The background is a cocktail of the most abundant,
+        well-measured hadronic Standard Model jets, so a method must model a
+        multi-modal background that already contains two- and three-prong
+        substructure. $t\to b\ell\nu$ is an anomaly here because
+        it contains an isolated lepton.
+  \item \textbf{Leave-one-class-out (LOCO)} (10 tasks). Backgrounds consist 
+        of nine classes and the held-out class is the anomaly. 
+        LOCO test is performed in round robin, and includes cases 
+        where the anomaly has a close relative in the background. 
+        It therefore
+        tests whether a method works under various signal and 
+        background configurations.
+  \item \textbf{QCD} (1 task). The only background is the QCD, and 
+        all other nine classes are the anomalies. This is the standard 
+        setting of most jet anomaly
+        detection studies, in which the dominant LHC background is
+        modeled and everything with heavy-particle substructure is new.
+\end{itemize}
 
 \begin{table}[t]
-  \caption{\placeholder{Anomaly detection AUC on JetClass with QCD
-  background. Best signal-agnostic result in bold.}}
-  \label{tab:main}
+  \caption{Benchmark tasks. All tasks share one test set of 100k jets per
+  class; training uses 10M unique background jets split evenly over the
+  background classes.}
+  \label{tab:tasks}
   \centering
   \small
-  \begin{tabular}{lccccc}
+%   \scriptsize
+  \setlength{\tabcolsep}{2.2pt}
+  \begin{tabular}{lllc}
     \toprule
-    Method & $H\to b\bar{b}$ & $H\to c\bar{c}$ & $t\to b\ell\nu$ & \dots & Mean \\
+    Task & Background & Anomalies & Train jets / class \\
     \midrule
-    CNN AE        & -- & -- & -- & -- & -- \\
-    NAE           & -- & -- & -- & -- & -- \\
-    Deep SVDD     & -- & -- & -- & -- & -- \\
-    JetCLR        & -- & -- & -- & -- & -- \\
-    AnomalyCLR    & -- & -- & -- & -- & -- \\
-    jBOT          & -- & -- & -- & -- & -- \\
-    \midrule
-    \method{} (ours) & -- & -- & -- & -- & -- \\
-    \midrule
-    Supervised ParT (upper bound) & -- & -- & -- & -- & -- \\
+    SM4  & QCD, $W\to qq'$, $Z\to q\bar q$, $t\to bqq'$
+         & $H\to b\bar b, c\bar c, gg, 4q, \ell\nu qq'$; $t\to b\ell\nu$ & 2.5M \\
+    LOCO-$X$ & all classes except $X$ & $X$ & 1.1M \\
+    QCD  & QCD & other 9 classes & 10M \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-\placeholder{Discussion of Table~\ref{tab:main}.}
+\paragraph{Signal fraction.}
+Weakly supervised methods are trained at signal fractions
+$\eps\in\{10^{-4}, 3\times10^{-4}, 10^{-3}, 3\times10^{-3}, 10^{-2}\}$, defined
+as $\eps=S/(S+B)$ in the mixture sample. For $B=5$M background jets
+we inject exactly $K=\mathrm{round}(\eps B/(1-\eps))$ signal jets, spread uniformly over training.
+Signal-agnostic methods are trained on clean background and are therefore
+independent of $\eps$ by construction. \todo{contamination robustness of the
+signal-agnostic methods (appendix)}
+
+\paragraph{Baselines.}
+We compare against
+(i) self-supervised representation learners: JetCLR~\citep{dillon2022jetclr},
+AnomalyCLR~\citep{dillon2024anomalyclr}, and jBOT~\citep{tsoi2026jbot};
+(ii) unsupervised detectors: a jet-image convolutional
+autoencoder (CNN AE)~\citep{farina2020autoencoders}, the normalized autoencoder
+(NAE)~\citep{dillon2023nae}, Deep SVDD~\citep{ruff2018deepsvdd}, and $k$NN/Mahalanobis scores on
+four high-level substructure observables ($m_{\mathrm{SD}}$, $\tau_{21}$,
+$\tau_{32}$, $\tau_{43}$; ``HL'');
+(iii) weakly supervised classifiers: idealized anomaly detection with a
+ParT trained from scratch on mixture versus reference
+(IAD-ParT)~\citep{metodiev2017cwola,hallin2022cathode} 
+and the boosted-decision-tree ensemble of
+Finke et al.\ on the same high-level features (HL BDT)~\citep{finke2024backtoroots}; and
+(iv) two supervised references: the same IAD-ParT trained with true labels, 
+and the official ParT pretrained on all 100M labeled
+JetClass jets serving as a ceiling. 
+
+\paragraph{Metrics.}
+Every method assigns each test jet an anomaly score, with a higher score
+meaning more anomalous. A cut on the score keeps a fraction $\eps_S$ of the
+anomaly jets (signal efficiency) and a fraction $\eps_B$ of the background
+jets (background efficiency), which trace the ROC curve as the cut varies;
+these are unrelated to the signal fraction $\eps$ of the training mixture.
+For every anomaly class we report three metrics: the AUC, where 0.5 is
+random and values below 0.5 mean the anomaly looks \emph{more} typical than
+the background; the maximum significance improvement
+$\mathrm{SIC}=\eps_S/\sqrt{\eps_B}$ over cuts with $\eps_B\geq10^{-4}$,
+where 1.0 means no cut improves the significance; and the background
+rejection $1/\eps_B$ at $\eps_S=0.3$. The tables report AUC and maximum SIC.
+Appendix~\ref{app:metrics} gives the precise definitions, and
+Appendix~\ref{app:figures} shows all three metrics as functions of $\eps$.
+
+\subsection{Controlled implementation protocol}
+\label{sec:protocol}
+Published anomaly detectors were trained on different datasets, amounts of
+data, preprocessing, and numerical precision, so their reported numbers are
+not comparable. We therefore re-implement every baseline and
+evaluate all methods under one unified protocol. Appendix~\ref{app:protocol} gives
+the full details.
+
+\paragraph{Shared training protocol.}
+Each baseline starts from its official release and keeps its architecture,
+loss, optimizer, learning rate, and batch size. Every method trains on the
+same 10M background jets of the task in a single pass, with its
+learning-rate schedule rescaled to this budget
+(Table~\ref{tab:hparams}). Training uses bf16 mixed precision with
+precision-sensitive losses in fp32, and every test-time forward pass and
+score is computed in fp32. Every method is scored with its final model,
+unless checkpoint selection is part of the published method. We modify a
+baseline only where its original setting cannot be applied to single jets
+or to the shared budget; the main changes are adapting AnomalyCLR from
+events to jet constituents and lowering the learning rate of weakly
+supervised IAD-ParT to $10^{-4}$, without which it does not learn.
+
+\paragraph{Anomaly scores.}
+CNN AE, NAE, Deep SVDD, and AnomalyCLR use their native scores: the
+reconstruction error, the NAE energy, the distance to the hypersphere
+center, and the reconstruction error of an autoencoder trained on the
+representation. For JetCLR, jBOT, and \method{}, the score is the mean
+distance to the $k=30$ nearest neighbors among 1M training jets, computed on
+the backbone embedding before the projection head. The embeddings are
+L2-normalized for JetCLR and jBOT, whose objectives live on the hypersphere,
+and used raw for \method{}. HL applies the same $k$NN score to the four
+high-level observables. Weakly supervised classifiers are scored by their
+output logit, and the pretrained supervised ParT by the likelihood ratio
+$\log p(s\mid x)-\log\sum_{b\in\mathcal{B}}p(b\mid x)$ between the anomaly
+class $s$ and the task's background classes $\mathcal{B}$.
+
+\paragraph{Linear CWoLa probe on frozen representations.}
+For every representation method, we also train a weakly supervised linear
+probe exactly like IAD-ParT, but on the frozen, ZCA-whitened backbone
+embeddings of the 5M mixture and 5M reference jets. A $k$NN score measures
+only whether an anomaly lies in a sparse region of the embedding, whereas a
+representation can contain the information that separates it from the
+background without placing it there. The probe measures how much of this
+information each representation exposes linearly, whether a good
+representation makes weak supervision more sample-efficient than the
+end-to-end IAD-ParT, and at which $\eps$ the weakly supervised readout falls
+below the $\eps$-independent score of the same representation.
+
+\subsection{Results on SM4}
+\label{sec:results}
+\label{sec:sm4}
+
+\begin{table}[tbp]
+  \caption{\textbf{Anomaly detection on the SM4 task.} Columns are signals. Each cell is AUC (\%) / maximum SIC. Bold: best; underline: second best. $^\dagger$IAD-ParT trained with the true labels of the same jets at $\eps=10^{-2}$. $^\ddagger$Official JetClass-pretrained ParT classifier (labeled-signal ceiling).}
+  \label{tab:sm4}
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{2.2pt}
+  \begin{tabular}{lccccccc}
+    \toprule
+    Method & $H{\to}b\bar b$ & $H{\to}c\bar c$ & $H{\to}gg$ & $H{\to}4q$ & $H{\to}\ell\nu qq'$ & $t{\to}b\ell\nu$ & Mean \\
+    \midrule
+    \multicolumn{8}{l}{\emph{Signal-agnostic (independent of $\eps$)}} \\
+    CNN AE & 53.3\,/\,1.0 & 52.6\,/\,1.0 & 61.2\,/\,\underline{1.1} & 73.1\,/\,1.2 & 62.9\,/\,1.0 & 48.4\,/\,1.0 & 58.6\,/\,1.1 \\
+    NAE & 54.0\,/\,1.0 & 55.7\,/\,1.0 & 62.7\,/\,\underline{1.1} & 75.4\,/\,1.3 & 62.6\,/\,1.0 & 64.8\,/\,1.1 & 62.5\,/\,1.1 \\
+    Deep SVDD & 52.5\,/\,1.0 & 54.9\,/\,1.0 & 60.9\,/\,\underline{1.1} & 72.5\,/\,1.4 & 63.0\,/\,1.1 & 67.0\,/\,1.1 & 61.8\,/\,1.1 \\
+    HL $k$NN & \underline{65.6}\,/\,\underline{1.1} & \textbf{70.7}\,/\,\textbf{1.2} & 68.6\,/\,\textbf{1.2} & 74.5\,/\,1.3 & \underline{76.3}\,/\,\underline{1.3} & 77.2\,/\,\underline{1.4} & \underline{72.2}\,/\,\underline{1.3} \\
+    JetCLR & 54.5\,/\,1.0 & 54.2\,/\,1.0 & \textbf{70.8}\,/\,\textbf{1.2} & \underline{79.8}\,/\,\underline{1.5} & 61.8\,/\,1.1 & 67.9\,/\,1.2 & 64.8\,/\,1.2 \\
+    AnomalyCLR & 48.1\,/\,1.0 & 50.3\,/\,1.0 & 43.5\,/\,1.0 & 51.5\,/\,1.0 & 64.9\,/\,1.0 & \underline{79.5}\,/\,\underline{1.4} & 56.3\,/\,1.1 \\
+    jBOT & 57.4\,/\,\underline{1.1} & 59.1\,/\,\underline{1.1} & 64.6\,/\,\underline{1.1} & 68.8\,/\,1.1 & 50.5\,/\,1.0 & 60.7\,/\,1.0 & 60.2\,/\,1.1 \\
+    \method{} (ours) & \textbf{71.5}\,/\,\textbf{1.2} & \underline{69.1}\,/\,\textbf{1.2} & \underline{69.2}\,/\,\underline{1.1} & \textbf{85.7}\,/\,\textbf{1.7} & \textbf{85.7}\,/\,\textbf{1.7} & \textbf{82.4}\,/\,\textbf{1.5} & \textbf{77.3}\,/\,\textbf{1.4} \\
+    \midrule
+    \multicolumn{8}{l}{\emph{Weakly supervised, $\eps=10^{-2}$}} \\
+    IAD-ParT & \underline{90.1}\,/\,\underline{2.4} & 68.4\,/\,1.1 & 82.0\,/\,1.5 & 76.1\,/\,1.3 & \textbf{99.3}\,/\,\textbf{87.8} & \textbf{99.7}\,/\,\textbf{96.2} & 85.9\,/\,\textbf{31.7} \\
+    HL BDT & 85.6\,/\,\textbf{3.3} & \underline{86.8}\,/\,\textbf{3.7} & \underline{89.2}\,/\,\underline{3.2} & \underline{90.3}\,/\,\underline{2.8} & 88.2\,/\,2.9 & 86.3\,/\,7.9 & \underline{87.7}\,/\,4.0 \\
+    JetCLR + probe & 76.5\,/\,1.5 & 75.9\,/\,1.5 & 83.3\,/\,2.5 & 82.5\,/\,2.1 & 89.7\,/\,5.7 & 96.9\,/\,18.9 & 84.1\,/\,5.4 \\
+    AnomalyCLR + probe & 73.2\,/\,1.2 & 64.4\,/\,1.0 & 79.1\,/\,1.8 & 76.5\,/\,1.3 & \underline{97.4}\,/\,5.9 & \underline{99.1}\,/\,14.7 & 81.6\,/\,4.3 \\
+    jBOT + probe & 74.0\,/\,1.2 & 70.8\,/\,1.1 & 86.1\,/\,2.0 & 80.6\,/\,1.5 & 74.0\,/\,1.2 & 80.2\,/\,2.3 & 77.6\,/\,1.6 \\
+    \method{} + probe (ours) & \textbf{93.6}\,/\,\textbf{3.3} & \textbf{91.0}\,/\,\underline{3.2} & \textbf{94.3}\,/\,\textbf{3.8} & \textbf{94.6}\,/\,\textbf{3.8} & 93.1\,/\,\underline{13.3} & 96.5\,/\,\underline{22.5} & \textbf{93.9}\,/\,\underline{8.3} \\
+    \midrule
+    \multicolumn{8}{l}{\emph{Weakly supervised, $\eps=10^{-3}$}} \\
+    IAD-ParT & 44.1\,/\,1.0 & 46.5\,/\,1.0 & 24.6\,/\,1.0 & 33.8\,/\,1.0 & \textbf{80.3}\,/\,\underline{1.5} & \textbf{97.1}\,/\,\textbf{24.7} & 54.4\,/\,\textbf{5.0} \\
+    HL BDT & \textbf{72.5}\,/\,\textbf{1.2} & \textbf{73.7}\,/\,\textbf{1.4} & \textbf{72.3}\,/\,\textbf{1.2} & \textbf{68.1}\,/\,\textbf{1.1} & 73.8\,/\,\textbf{1.7} & 77.0\,/\,7.3 & \textbf{72.9}\,/\,2.3 \\
+    JetCLR + probe & 57.3\,/\,1.0 & 56.7\,/\,1.0 & 59.0\,/\,1.0 & 54.5\,/\,1.0 & 65.7\,/\,1.0 & 90.2\,/\,\underline{14.5} & 63.9\,/\,\underline{3.2} \\
+    AnomalyCLR + probe & 55.7\,/\,1.0 & 53.7\,/\,1.0 & 57.3\,/\,1.0 & 54.1\,/\,1.0 & \underline{79.3}\,/\,\textbf{1.7} & \underline{90.9}\,/\,6.2 & 65.1\,/\,2.0 \\
+    jBOT + probe & 54.4\,/\,1.0 & 54.4\,/\,1.0 & 59.4\,/\,1.0 & 52.3\,/\,1.0 & 59.0\,/\,1.0 & 63.4\,/\,1.0 & 57.1\,/\,1.0 \\
+    \method{} + probe (ours) & \underline{70.8}\,/\,\underline{1.1} & \underline{65.4}\,/\,1.0 & \underline{67.0}\,/\,\underline{1.1} & \underline{67.4}\,/\,1.0 & 73.0\,/\,1.2 & 80.5\,/\,6.2 & \underline{70.7}\,/\,1.9 \\
+    \midrule
+    \multicolumn{8}{l}{\emph{Signal-aware references}} \\
+    IAD-ParT, true labels$^\dagger$ & 98.9\,/\,19.3 & 96.6\,/\,16.2 & 97.4\,/\,8.2 & 98.4\,/\,12.3 & 99.9\,/\,94.3 & 100.0\,/\,98.2 & 98.5\,/\,41.4 \\
+    Supervised ParT$^\ddagger$ & 99.7\,/\,27.4 & 99.2\,/\,26.2 & 98.7\,/\,11.4 & 99.5\,/\,33.0 & 100.0\,/\,97.3 & 100.0\,/\,99.7 & 99.5\,/\,49.2 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:sm4} shows that a multi-class background removes the
+advantage of generic detectors. Their anomaly scores fall close to
+random on the signals that differ from the background mainly in flavor:
+on $H\to b\bar b$ and $H\to c\bar c$, CNN AE, NAE, Deep SVDD, JetCLR, and
+AnomalyCLR all stay between 48 and 56\% AUC. Among the signal-agnostic
+methods, \method{} has the highest mean AUC of 77.3\%
+and the best AUC on four of the six signals, and it
+is second on the remaining two, $H\to c\bar c$ and $H\to gg$. 
+
+The linear probe shows that the \method{} representation also
+exposes the most anomaly-relevant information. At $\eps=10^{-2}$ the probe
+on \method{} reaches a mean AUC of 93.9\%, ahead of the second best 
+HL BDT's 87.7\%,
+and it is best on all four hadronic Higgs signals. IAD-ParT is best on the
+two leptonic signals $H\to\ell\nu qq'$, $t\to b\ell\nu$. 
+A lepton is a feature that no background
+jet has, so a classifier trained from scratch can latch onto it from few
+examples. At $\eps=10^{-3}$, IAD-ParT drops to a mean AUC of 54.4\% and
+falls below 50\% on $H\to gg$ and $H\to 4q$, whereas \method{} probe (70.7\%)
+and  HL BDT (72.9\%) keep most of their performance. At this
+signal fraction, no weakly supervised method reaches the mean AUC of the
+$\eps$-independent \method{} $k$NN score (77.3\%). The full scans of AUC,
+maximum SIC, and background rejection versus $\eps$ are attached in
+Appendix~\ref{app:figures},
+Figs.~\ref{fig:eps-scan-sm4}, \ref{fig:app-sm4-sic},
+and~\ref{fig:app-sm4-rej}.
+
+\subsection{Results on LOCO}
+\label{sec:loco}
+Table~\ref{tab:loco} compares the performances on LOCO, where the
+background contains nine classes, so most held-out classes have a close
+relative in it. Every signal-agnostic method except \method{} has a mean
+AUC between 51.3\% and 57.3\%, barely above random. \method{} reaches
+65.6\% and has the best AUC on four of the ten held-out classes,
+$H\to b\bar b$, $H\to c\bar c$, $H\to\ell\nu qq'$, and $t\to b\ell\nu$.
+Its largest margins are on $H\to b\bar b$ (69.7\%, against at most 52.0\%
+for the other representation methods) and $t\to b\ell\nu$ (83.8\%, against
+at most 69.7\% for any other signal-agnostic method). 
+
+Two failure patterns are shared by all
+signal-agnostic methods and follow from the physics. First, when $W\to qq'$
+or $Z\to q\bar q$ is held out, the other one remains in the background with
+nearly identical two-prong substructure and a mass only $\sim$10\,GeV
+apart, and no method exceeds 54\% AUC. Second, a held-out QCD jet is
+less complex than the nine-class background,
+so density-based scores rank it as typical and six of the eight AUCs fall
+below 50\%; only HL $k$NN, which sees the jet mass and the N-subjettiness
+ratios directly, clearly separates it at 71.2\%.
+
+With weak supervision, the \method{} representation generalizes best across
+the ten tasks. At $\eps=10^{-2}$ its probe reaches a mean AUC of 93.6\%,
+against 85.2\% for IAD-ParT and 84.5\% for HL BDT, and it is best or tied
+on eight of the ten classes and within 0.4 points of the best on
+the other two. IAD-ParT again
+has the highest SIC on the leptonic classes and on held-out QCD. At
+$\eps=10^{-3}$ the \method{} probe stays ahead in mean AUC of 72.5\%. 
+The full scans are attached in Appendix~\ref{app:figures},
+Figs.~\ref{fig:eps-scan-loco}, \ref{fig:app-loco-sic},
+and~\ref{fig:app-loco-rej}.
+
+\begin{table}[tbp]
+  \caption{\textbf{Anomaly detection on LOCO task.} Columns are signals. Each cell is AUC (\%) / maximum SIC. Bold: best; underline: second best. $^\dagger$IAD-ParT trained with the true labels of the same jets at $\eps=10^{-2}$. $^\ddagger$Official JetClass-pretrained ParT classifier (labeled-signal ceiling).}
+  \label{tab:loco}
+  \centering
+  \tiny
+  \setlength{\tabcolsep}{2.2pt}
+  \begin{tabular}{lccccccccccc}
+    \toprule
+    Method & QCD & $H{\to}b\bar b$ & $H{\to}c\bar c$ & $H{\to}gg$ & $H{\to}4q$ & $H{\to}\ell\nu qq'$ & $Z{\to}q\bar q$ & $W{\to}qq'$ & $t{\to}bqq'$ & $t{\to}b\ell\nu$ & Mean \\
+    \midrule
+    \multicolumn{12}{l}{\emph{Signal-agnostic (independent of $\eps$)}} \\
+    CNN AE & 34.1\,/\,1.0 & 47.7\,/\,1.0 & 46.7\,/\,1.0 & 57.1\,/\,\textbf{1.1} & 71.4\,/\,1.2 & 58.4\,/\,1.0 & 41.2\,/\,1.0 & 42.1\,/\,1.0 & 72.2\,/\,1.2 & 42.1\,/\,1.0 & 51.3\,/\,1.0 \\
+    NAE & 46.1\,/\,1.0 & 50.0\,/\,1.0 & 50.0\,/\,1.0 & 54.8\,/\,1.0 & 74.9\,/\,\underline{1.3} & 50.0\,/\,1.0 & \textbf{50.0}\,/\,1.0 & \underline{50.0}\,/\,1.0 & 50.0\,/\,1.0 & 68.3\,/\,\underline{1.1} & 54.4\,/\,1.0 \\
+    Deep SVDD & 36.8\,/\,1.0 & 44.1\,/\,1.0 & 48.2\,/\,1.0 & 50.8\,/\,1.0 & 71.5\,/\,1.2 & 58.7\,/\,1.0 & 31.9\,/\,1.0 & 30.1\,/\,1.0 & \textbf{89.9}\,/\,\textbf{2.3} & 64.9\,/\,\underline{1.1} & 52.7\,/\,\underline{1.2} \\
+    HL $k$NN & \textbf{71.2}\,/\,\textbf{1.1} & 34.2\,/\,1.0 & 40.1\,/\,1.0 & 44.1\,/\,1.0 & 61.1\,/\,1.0 & \underline{75.2}\,/\,\underline{1.2} & 43.5\,/\,1.0 & 49.4\,/\,1.0 & 84.4\,/\,1.9 & \underline{69.7}\,/\,\underline{1.1} & \underline{57.3}\,/\,1.1 \\
+    JetCLR & 37.8\,/\,1.0 & 43.5\,/\,1.0 & 44.7\,/\,1.0 & \textbf{68.1}\,/\,\textbf{1.1} & \textbf{80.1}\,/\,\textbf{1.4} & 52.1\,/\,1.0 & 35.5\,/\,1.0 & 36.6\,/\,1.0 & \underline{89.2}\,/\,\underline{2.0} & 54.4\,/\,1.0 & 54.2\,/\,\underline{1.2} \\
+    AnomalyCLR & \underline{55.4}\,/\,1.0 & 48.9\,/\,1.0 & 52.9\,/\,1.0 & 45.4\,/\,1.0 & 49.6\,/\,1.0 & 60.9\,/\,1.0 & 48.3\,/\,1.0 & \textbf{53.9}\,/\,1.0 & 61.2\,/\,1.0 & 66.1\,/\,\underline{1.1} & 54.3\,/\,1.0 \\
+    jBOT & 38.4\,/\,1.0 & \underline{52.0}\,/\,1.0 & \underline{56.4}\,/\,1.0 & \underline{66.0}\,/\,\textbf{1.1} & 69.0\,/\,1.1 & 44.0\,/\,1.0 & 41.4\,/\,1.0 & 35.9\,/\,1.0 & 73.6\,/\,1.3 & 61.7\,/\,1.0 & 53.8\,/\,1.1 \\
+    \method{} (ours) & 38.0\,/\,1.0 & \textbf{69.7}\,/\,\textbf{1.2} & \textbf{65.3}\,/\,\textbf{1.1} & 60.5\,/\,\textbf{1.1} & \underline{78.9}\,/\,\textbf{1.4} & \textbf{79.2}\,/\,\textbf{1.9} & \underline{49.2}\,/\,1.0 & 47.4\,/\,1.0 & 83.5\,/\,1.5 & \textbf{83.8}\,/\,\textbf{2.3} & \textbf{65.6}\,/\,\textbf{1.4} \\
+    \midrule
+    \multicolumn{12}{l}{\emph{Weakly supervised, $\eps=10^{-2}$}} \\
+    IAD-ParT & 88.4\,/\,\textbf{14.9} & \underline{86.8}\,/\,\underline{1.9} & 62.1\,/\,1.0 & \underline{87.2}\,/\,\underline{1.9} & 75.3\,/\,1.3 & \textbf{98.4}\,/\,\textbf{37.9} & 75.1\,/\,1.3 & 85.4\,/\,1.7 & \underline{94.4}\,/\,3.3 & \textbf{98.4}\,/\,\textbf{59.5} & \underline{85.2}\,/\,\textbf{12.5} \\
+    HL BDT & \textbf{88.9}\,/\,4.2 & 77.0\,/\,1.4 & \underline{78.0}\,/\,\underline{1.4} & 84.4\,/\,1.8 & \underline{86.0}\,/\,\underline{1.9} & 87.8\,/\,2.5 & \underline{81.4}\,/\,\underline{1.5} & \underline{86.0}\,/\,\underline{2.0} & 92.3\,/\,\underline{4.4} & 83.5\,/\,4.0 & 84.5\,/\,2.5 \\
+    JetCLR + probe & 82.2\,/\,6.6 & 67.7\,/\,1.1 & 68.8\,/\,1.1 & 75.1\,/\,1.4 & 78.9\,/\,1.7 & 86.8\,/\,3.5 & 64.7\,/\,1.1 & 74.6\,/\,1.2 & 89.2\,/\,3.7 & 94.7\,/\,14.7 & 78.3\,/\,3.6 \\
+    AnomalyCLR + probe & 83.3\,/\,2.5 & 66.5\,/\,1.0 & 66.4\,/\,1.0 & 80.7\,/\,1.7 & 77.1\,/\,1.3 & 87.7\,/\,2.5 & 68.4\,/\,1.1 & 77.0\,/\,1.3 & 91.6\,/\,2.8 & \underline{96.0}\,/\,5.9 & 79.5\,/\,2.1 \\
+    jBOT + probe & 74.4\,/\,1.3 & 66.2\,/\,1.0 & 62.2\,/\,1.0 & 82.6\,/\,1.7 & 74.0\,/\,1.2 & 74.1\,/\,1.2 & 67.6\,/\,1.1 & 74.4\,/\,1.2 & 89.5\,/\,2.5 & 86.9\,/\,3.1 & 75.2\,/\,1.5 \\
+    \method{} + probe (ours) & \underline{88.5}\,/\,\underline{10.9} & \textbf{96.0}\,/\,\textbf{4.9} & \textbf{91.2}\,/\,\textbf{6.1} & \textbf{93.7}\,/\,\textbf{4.1} & \textbf{93.4}\,/\,\textbf{3.2} & \underline{98.3}\,/\,\underline{10.5} & \textbf{87.1}\,/\,\textbf{2.0} & \textbf{92.4}\,/\,\textbf{2.8} & \textbf{96.7}\,/\,\textbf{6.2} & \textbf{98.4}\,/\,\underline{22.4} & \textbf{93.6}\,/\,\underline{7.3} \\
+    \midrule
+    \multicolumn{12}{l}{\emph{Weakly supervised, $\eps=10^{-3}$}} \\
+    IAD-ParT & 63.0\,/\,1.0 & 45.2\,/\,1.0 & 50.7\,/\,1.0 & 40.3\,/\,1.0 & 37.0\,/\,1.0 & \underline{71.5}\,/\,1.2 & 55.1\,/\,1.0 & 60.3\,/\,1.0 & 53.9\,/\,1.0 & \underline{87.1}\,/\,2.0 & 56.4\,/\,1.1 \\
+    HL BDT & \textbf{79.5}\,/\,\textbf{3.5} & 50.6\,/\,1.0 & 51.8\,/\,1.0 & \underline{62.5}\,/\,1.0 & \textbf{68.6}\,/\,\textbf{1.1} & 70.4\,/\,\underline{1.3} & \textbf{69.2}\,/\,\textbf{1.2} & \textbf{74.0}\,/\,\textbf{1.3} & \textbf{83.1}\,/\,\textbf{3.3} & 67.3\,/\,3.0 & \underline{67.7}\,/\,\textbf{1.8} \\
+    JetCLR + probe & 66.5\,/\,1.0 & \underline{53.5}\,/\,1.0 & \underline{53.2}\,/\,1.0 & 54.2\,/\,1.0 & 53.8\,/\,1.0 & 61.1\,/\,1.0 & 53.8\,/\,1.0 & 55.6\,/\,1.0 & 57.7\,/\,1.0 & 80.8\,/\,\textbf{7.2} & 59.0\,/\,1.6 \\
+    AnomalyCLR + probe & 58.1\,/\,1.0 & 52.0\,/\,1.0 & 52.4\,/\,1.0 & 54.6\,/\,1.0 & 54.8\,/\,1.0 & 62.4\,/\,1.0 & 56.5\,/\,1.0 & 55.5\,/\,1.0 & 57.4\,/\,1.0 & 74.6\,/\,1.3 & 57.8\,/\,1.0 \\
+    jBOT + probe & 58.6\,/\,1.0 & 46.9\,/\,1.0 & 50.6\,/\,1.0 & 57.6\,/\,1.0 & 46.7\,/\,1.0 & 55.4\,/\,1.0 & 59.2\,/\,1.0 & 63.7\,/\,1.0 & 44.2\,/\,1.0 & 57.4\,/\,1.0 & 54.0\,/\,1.0 \\
+    \method{} + probe (ours) & \underline{73.1}\,/\,\underline{1.2} & \textbf{71.0}\,/\,\textbf{1.1} & \textbf{61.4}\,/\,1.0 & \textbf{74.0}\,/\,\textbf{1.2} & \underline{56.3}\,/\,1.0 & \textbf{87.1}\,/\,\textbf{3.1} & \underline{67.8}\,/\,\underline{1.1} & \underline{69.5}\,/\,\underline{1.1} & \underline{73.5}\,/\,\underline{1.2} & \textbf{90.9}\,/\,\underline{5.4} & \textbf{72.5}\,/\,\underline{1.7} \\
+    \midrule
+    \multicolumn{12}{l}{\emph{Signal-aware references}} \\
+    IAD-ParT, true labels$^\dagger$ & 95.5\,/\,17.8 & 98.7\,/\,23.0 & 95.3\,/\,12.4 & 95.6\,/\,5.4 & 97.0\,/\,5.8 & 99.8\,/\,60.5 & 92.7\,/\,2.9 & 95.5\,/\,3.9 & 99.3\,/\,30.0 & 99.9\,/\,75.6 & 96.9\,/\,23.7 \\
+    Supervised ParT$^\ddagger$ & 97.8\,/\,22.5 & 99.7\,/\,33.7 & 98.8\,/\,27.9 & 98.0\,/\,8.9 & 98.9\,/\,17.6 & 100.0\,/\,85.7 & 96.7\,/\,6.9 & 98.0\,/\,8.0 & 99.9\,/\,63.3 & 100.0\,/\,94.2 & 98.8\,/\,36.9 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Results on QCD}
+\label{sec:qcd}
+
+\begin{table}[tbp]
+  \caption{\textbf{Anomaly detection on the QCD task.} Columns are signals. Each cell is AUC (\%) / maximum SIC. Bold: best; underline: second best. $^\dagger$IAD-ParT trained with the true labels of the same jets at $\eps=10^{-2}$. $^\ddagger$Official JetClass-pretrained ParT classifier (labeled-signal ceiling).}
+  \label{tab:qcd}
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{1.7pt}
+  \begin{tabular}{lcccccccccc}
+    \toprule
+    Method & $H{\to}b\bar b$ & $H{\to}c\bar c$ & $H{\to}gg$ & $H{\to}4q$ & $H{\to}\ell\nu qq'$ & $Z{\to}q\bar q$ & $W{\to}qq'$ & $t{\to}bqq'$ & $t{\to}b\ell\nu$ & Mean \\
+    \midrule
+    \multicolumn{11}{l}{\emph{Signal-agnostic (independent of $\eps$)}} \\
+    CNN AE & 70.9\,/\,1.2 & 71.3\,/\,1.2 & 76.9\,/\,1.3 & \underline{87.3}\,/\,1.8 & 79.9\,/\,1.5 & 66.5\,/\,1.1 & 68.0\,/\,\underline{1.2} & 88.0\,/\,1.8 & 73.4\,/\,1.2 & 75.8\,/\,1.4 \\
+    NAE & \textbf{79.1}\,/\,\textbf{1.4} & \underline{80.4}\,/\,\textbf{1.5} & \underline{81.1}\,/\,\underline{1.5} & 86.6\,/\,1.7 & 79.4\,/\,1.4 & 70.6\,/\,\textbf{1.3} & 70.4\,/\,\textbf{1.3} & 91.0\,/\,2.1 & 83.7\,/\,1.6 & \underline{80.2}\,/\,1.5 \\
+    Deep SVDD & \underline{78.6}\,/\,\textbf{1.4} & \textbf{80.6}\,/\,\textbf{1.5} & 80.5\,/\,\underline{1.5} & \textbf{88.3}\,/\,\underline{1.9} & 83.1\,/\,1.6 & \underline{71.4}\,/\,\textbf{1.3} & \underline{71.5}\,/\,\textbf{1.3} & \textbf{94.6}\,/\,\textbf{2.9} & 88.4\,/\,1.9 & \textbf{81.9}\,/\,\textbf{1.7} \\
+    HL $k$NN & 73.4\,/\,\underline{1.3} & 77.9\,/\,\underline{1.4} & 69.3\,/\,1.3 & 82.6\,/\,1.5 & \textbf{89.2}\,/\,\textbf{2.4} & \textbf{72.2}\,/\,\underline{1.2} & \textbf{73.8}\,/\,\underline{1.2} & 90.4\,/\,2.1 & \textbf{90.3}\,/\,\textbf{2.4} & 79.9\,/\,\underline{1.6} \\
+    JetCLR & 76.0\,/\,\textbf{1.4} & 75.7\,/\,\underline{1.4} & \textbf{83.5}\,/\,\textbf{1.6} & 86.6\,/\,1.8 & 74.2\,/\,1.4 & 68.0\,/\,\textbf{1.3} & 65.7\,/\,\textbf{1.3} & \underline{93.1}\,/\,\underline{2.5} & 79.7\,/\,1.5 & 78.1\,/\,\underline{1.6} \\
+    AnomalyCLR & 66.0\,/\,1.1 & 68.0\,/\,1.1 & 61.0\,/\,1.1 & 75.1\,/\,1.2 & 80.1\,/\,1.4 & 67.3\,/\,1.1 & 69.4\,/\,1.1 & 77.1\,/\,1.3 & \underline{88.9}\,/\,\underline{2.2} & 72.5\,/\,1.3 \\
+    jBOT & 76.2\,/\,\underline{1.3} & 76.2\,/\,1.2 & 79.7\,/\,1.4 & 84.6\,/\,1.6 & 66.4\,/\,1.1 & 67.4\,/\,\underline{1.2} & 65.8\,/\,1.1 & 86.7\,/\,1.7 & 73.2\,/\,1.6 & 75.1\,/\,1.4 \\
+    \method{} (ours) & 57.6\,/\,1.0 & 53.5\,/\,1.0 & 67.8\,/\,1.0 & 85.2\,/\,\textbf{2.1} & \underline{85.6}\,/\,\underline{2.1} & 58.4\,/\,1.0 & 60.8\,/\,1.0 & 79.3\,/\,1.8 & 77.5\,/\,1.3 & 69.5\,/\,1.4 \\
+    \midrule
+    \multicolumn{11}{l}{\emph{Weakly supervised, $\eps=10^{-2}$}} \\
+    IAD-ParT & \textbf{98.3}\,/\,\textbf{25.0} & \underline{88.1}\,/\,\underline{2.9} & 86.7\,/\,1.8 & 82.6\,/\,1.6 & \textbf{99.1}\,/\,\textbf{93.4} & \underline{85.9}\,/\,\underline{3.4} & 77.4\,/\,1.3 & \textbf{97.2}\,/\,\textbf{6.8} & \underline{99.4}\,/\,\textbf{96.9} & \underline{90.5}\,/\,\textbf{25.9} \\
+    HL BDT & \underline{90.9}\,/\,\underline{3.3} & \textbf{92.3}\,/\,\textbf{4.0} & \textbf{90.3}\,/\,\textbf{2.6} & \textbf{94.6}\,/\,\textbf{3.9} & 95.1\,/\,8.2 & \textbf{88.3}\,/\,\textbf{3.8} & \textbf{90.0}\,/\,\textbf{4.8} & \underline{96.5}\,/\,\underline{5.9} & 95.3\,/\,10.0 & \textbf{92.6}\,/\,\underline{5.2} \\
+    JetCLR + probe & 83.6\,/\,2.4 & 83.4\,/\,2.6 & 84.0\,/\,\underline{2.2} & 90.9\,/\,\underline{3.7} & 94.3\,/\,6.7 & 81.8\,/\,2.3 & 83.8\,/\,\underline{3.0} & 91.9\,/\,4.6 & 97.0\,/\,16.7 & 87.9\,/\,4.9 \\
+    AnomalyCLR + probe & 87.9\,/\,2.8 & 86.7\,/\,2.2 & 86.7\,/\,2.0 & \underline{91.1}\,/\,2.7 & \underline{98.6}\,/\,\underline{8.3} & 82.5\,/\,1.8 & \underline{84.1}\,/\,2.1 & 92.7\,/\,3.1 & \textbf{99.5}\,/\,\underline{18.0} & 90.0\,/\,4.8 \\
+    jBOT + probe & 84.8\,/\,1.8 & 85.5\,/\,1.8 & \underline{89.1}\,/\,2.1 & 89.2\,/\,2.1 & 83.3\,/\,1.8 & 79.4\,/\,1.5 & 80.8\,/\,1.6 & 92.1\,/\,2.4 & 84.0\,/\,2.4 & 85.4\,/\,2.0 \\
+    \method{} + probe (ours) & 87.9\,/\,2.0 & 84.0\,/\,1.8 & 86.2\,/\,1.8 & 91.0\,/\,2.7 & 93.7\,/\,4.7 & 78.9\,/\,1.4 & 79.6\,/\,1.6 & 91.8\,/\,3.0 & 91.4\,/\,5.2 & 87.2\,/\,2.7 \\
+    \midrule
+    \multicolumn{11}{l}{\emph{Weakly supervised, $\eps=10^{-3}$}} \\
+    IAD-ParT & \underline{66.5}\,/\,\underline{1.1} & 50.3\,/\,1.0 & 47.5\,/\,1.0 & 61.5\,/\,1.0 & \underline{89.5}\,/\,\textbf{17.2} & 54.2\,/\,1.0 & 56.2\,/\,\underline{1.1} & \underline{75.8}\,/\,1.3 & \textbf{98.8}\,/\,\textbf{36.7} & \underline{66.7}\,/\,\textbf{6.8} \\
+    HL BDT & \textbf{83.2}\,/\,\textbf{1.9} & \textbf{85.8}\,/\,\textbf{2.5} & \textbf{84.1}\,/\,\textbf{1.8} & \textbf{90.0}\,/\,\textbf{3.0} & \textbf{90.8}\,/\,\underline{6.3} & \textbf{80.5}\,/\,\textbf{3.3} & \textbf{82.9}\,/\,\textbf{3.5} & \textbf{92.4}\,/\,\textbf{5.4} & \underline{91.6}\,/\,8.5 & \textbf{86.8}\,/\,\underline{4.0} \\
+    JetCLR + probe & 52.4\,/\,1.0 & 54.0\,/\,1.0 & 55.0\,/\,1.0 & 59.5\,/\,1.0 & 68.3\,/\,1.4 & \underline{55.1}\,/\,1.0 & \underline{58.2}\,/\,1.0 & 64.1\,/\,\underline{1.5} & 88.9\,/\,\underline{11.7} & 61.7\,/\,2.3 \\
+    AnomalyCLR + probe & 62.3\,/\,1.0 & 57.0\,/\,1.0 & 56.1\,/\,1.0 & 63.0\,/\,1.0 & 84.0\,/\,2.5 & 52.8\,/\,1.0 & 52.6\,/\,1.0 & 69.7\,/\,1.3 & 91.1\,/\,6.6 & 65.4\,/\,1.8 \\
+    jBOT + probe & 57.0\,/\,1.0 & 55.3\,/\,1.0 & \underline{62.9}\,/\,1.0 & 64.2\,/\,1.0 & 54.4\,/\,1.0 & 45.8\,/\,1.0 & 45.9\,/\,1.0 & 74.9\,/\,1.4 & 58.3\,/\,1.0 & 57.6\,/\,1.0 \\
+    \method{} + probe (ours) & 54.9\,/\,1.0 & \underline{57.2}\,/\,1.0 & 58.2\,/\,1.0 & \underline{67.4}\,/\,1.0 & 72.7\,/\,1.3 & 52.4\,/\,1.0 & 53.0\,/\,1.0 & 72.4\,/\,1.2 & 76.2\,/\,1.7 & 62.7\,/\,1.1 \\
+    \midrule
+    \multicolumn{11}{l}{\emph{Signal-aware references}} \\
+    IAD-ParT, true labels$^\dagger$ & 99.7\,/\,40.4 & 98.5\,/\,21.7 & 95.9\,/\,4.8 & 98.5\,/\,12.8 & 100.0\,/\,96.2 & 95.6\,/\,8.0 & 95.8\,/\,10.1 & 99.5\,/\,23.6 & 100.0\,/\,98.5 & 98.2\,/\,35.1 \\
+    Supervised ParT$^\ddagger$ & 99.9\,/\,54.3 & 99.4\,/\,35.8 & 97.2\,/\,6.8 & 99.4\,/\,38.5 & 100.0\,/\,98.9 & 97.5\,/\,14.5 & 97.9\,/\,19.3 & 99.9\,/\,57.9 & 100.0\,/\,99.7 & 99.0\,/\,47.3 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:qcd} shows the results on QCD-background task.
+The generic detectors, Deep SVDD, NAE, and HL
+$k$NN reach mean AUCs of 81.9\%, 80.2\%, and 79.9\%. \method{} has the
+lowest mean AUC among the signal-agnostic methods. It is close to
+random on $H\to b\bar b$, $H\to c\bar c$, $Z\to q\bar q$, and $W\to qq'$
+, but competitive on $H\to 4q$ with the highest SIC
+of 2.1, and $H\to\ell\nu qq'$ with AUC 85.6\%. 
+
+Comparing this with SM4, we observe that the performances reverse once 
+the background has more classes. Most signal-agnostic methods has lower 
+mean AUC in SM4, but \method{} seems to benefit from training on more 
+diverse backgrunds. 
+On $H\to b\bar b$, for example, Deep SVDD drops from 78.6\% (QCD) to 52.5\%
+(SM4) and JetCLR from 76.0\% to 54.5\%, while \method{} rises from 57.6\% to
+71.5\%. A high AUC in the QCD task therefore does not indicate that a
+method models the background, only that the anomalies are more complex
+than QCD.
+
+Under weak supervision, HL BDT and IAD-ParT attain the best performance.
+The linear probes on the frozen representations lie between 85.4\%
+and 90.0\% at $\eps=10^{-2}$, with \method{} at 87.2\%, and all of them
+drop to 57.6--66.7\% at $\eps=10^{-3}$. 
+The full scans are in attached in Appendix~\ref{app:figures},
+Figs.~\ref{fig:eps-scan}, \ref{fig:app-qcd-sic}, and~\ref{fig:app-qcd-rej}.
 
 \subsection{Performance versus signal fraction}
 \label{sec:eps-scan}
 \placeholder{AUC/SIC as a function of $\eps$ for signal-agnostic and weakly
 supervised methods; identify the crossover point below which \method{}
 dominates.}
-
-\begin{figure}[t]
-  \centering
-  \fbox{\rule[-.5cm]{0cm}{4cm} \rule[-.5cm]{0.9\linewidth}{0cm}}
-  \caption{\placeholder{Anomaly detection performance versus signal fraction
-  $\eps$. Signal-agnostic methods are flat by construction; weakly supervised
-  methods degrade as $\eps\to 0$.}}
-  \label{fig:eps-scan}
-\end{figure}
-
-\subsection{Leave-one-class-out}
-\label{sec:loco}
-\placeholder{Heatmap over ten held-out classes; discuss physically similar
-pairs (e.g., shared two-prong substructure) for which moderate AUCs are
-expected.}
 
 % ===========================================================================
 \section{Ablation studies}
@@ -337,11 +699,254 @@ the anonymized submission).}
 }
 
 % ===========================================================================
+\newpage
 \appendix
+\section{Evaluation metrics}
+\label{app:metrics}
+
+\paragraph{Efficiencies and ROC curve.}
+Every method assigns each test jet an anomaly score $s$, and a higher score
+always means more anomalous. For a cut threshold $t$, the \emph{signal
+efficiency} $\eps_S(t)$ is the fraction of test anomaly jets with $s>t$, and
+the \emph{background efficiency} $\eps_B(t)$ is the fraction of test
+background jets with $s>t$, i.e.\ the false-positive rate. Sweeping $t$
+traces the ROC curve $(\eps_B,\eps_S)$. The subscripted $\eps_S$ and
+$\eps_B$ describe the evaluation and are unrelated to the signal fraction
+$\eps$ of the training mixture.
+
+\paragraph{AUC.}
+The area under the ROC curve, $\mathrm{AUC}=\int_0^1\eps_S\,\mathrm{d}\eps_B$,
+equals the probability that a randomly drawn anomaly jet scores higher than
+a randomly drawn background jet. A random score gives $\mathrm{AUC}=0.5$, and
+$\mathrm{AUC}<0.5$ means the score finds the anomaly \emph{more} typical
+than the background.
+
+\paragraph{Maximum SIC.}
+The significance improvement characteristic
+$\mathrm{SIC}(t)=\eps_S/\sqrt{\eps_B}$ is the factor by which the cut at $t$
+multiplies the significance $S/\sqrt{B}$ of a small signal ($S\ll B$). We
+report $\max_t\mathrm{SIC}(t)$ over the thresholds with
+$\eps_B\geq10^{-4}$. The floor is needed because SIC diverges as
+$\eps_B\to0$: close to the end of the ROC curve it is set by a handful of
+surviving background jets and measures a statistical fluctuation, not the
+method. With 100k test jets per class, $\eps_B=10^{-4}$ still keeps at least
+10 background jets in the QCD task, which has the smallest test background
+(100k jets), and 40 and 90 jets in SM4 and LOCO. Since $\eps_S\leq1$, the
+floor also bounds $\mathrm{SIC}\leq1/\sqrt{10^{-4}}=100$. Keeping every jet
+($\eps_S=\eps_B=1$) gives $\mathrm{SIC}=1$, so a maximum SIC of 1.0 means no
+cut improves on doing nothing.
+
+\paragraph{Background rejection.}
+We report $1/\eps_B$ at the working point $\eps_S=0.3$, taken at the first
+ROC point with $\eps_S\geq0.3$: when 30\% of the anomalies are kept, one in
+$1/\eps_B$ background jets survives. Unlike the AUC, it probes a single cut
+in the low-$\eps_B$ region where a search would operate.
+
+\section{Implementation details}
+\label{app:protocol}
+This appendix details the controlled protocol of
+Section~\ref{sec:protocol}.
+
+\paragraph{Code sources.}
+Each baseline starts from its official release and keeps its architecture,
+loss, optimizer, and default hyperparameters: JetCLR and AnomalyCLR from the
+authors' repositories, jBOT ported from its TensorFlow release to PyTorch,
+NAE and Deep SVDD from their official PyTorch code, the CNN autoencoder from
+the Keras listing in the appendix of its paper, the HL BDT following the
+settings and \texttt{sk\_cathode} code of Finke et al., and ParT from the
+official \texttt{weaver-core} implementation with the official JetClass
+input features. The pretrained supervised ParT is the released JetClass
+checkpoint. \method{} uses the official ParT configuration (embedding 128,
+8 layers, 8 heads) as its backbone.
+
+\paragraph{Equal data budget, single pass.}
+Every method trains on the same 10M background jets of the task and sees
+each jet at most once. A method keeps its published batch size, so its
+number of optimizer steps is $10\mathrm{M}/\text{batch}$, and its learning
+rate schedule keeps its published shape, rescaled to the same fraction of this
+budget. Two-stage methods split the single pass into disjoint consecutive
+parts in their published proportions. A single pass over 10M unique
+jets leaves no room for overfitting. Table~\ref{tab:hparams} lists batch
+sizes, steps, optimizers, and schedules.
+
+\begin{table}[h]
+  \caption{Training budget, optimizer, and learning-rate schedules 
+  under the shared protocol}
+  \label{tab:hparams}
+  \centering
+  \scriptsize
+  \begin{tabular}{llrll}
+    \toprule
+    Method & Stage & Batch / steps & Optimizer, LR & Schedule \\
+    \midrule
+    \method{} (ours) & & 128 / 78{,}125 & AdamW $10^{-3}$, wd $0.05$
+      & 10\% linear warm-up, cosine to $10^{-3}\times$ \\
+    JetCLR & & 128 / 78{,}125 & Adam $5\times10^{-5}$ & constant \\
+    AnomalyCLR & & 128 / 78{,}125 & Adam $5\times10^{-5}$ & constant \\
+    jBOT & & 1024 / 9{,}765 & AdamW $2\times10^{-3}$, wd $10^{-4}$
+      & warm-up over first 1/6, then constant \\
+    CNN AE & & 1024 / 9{,}765 & Adam $10^{-3}$ & constant \\
+    \multirow{2}{*}{NAE} & AE (85.7\%) & 128 / 66{,}964 & Adam $10^{-3}$ & constant \\
+     & NAE (14.3\%) & 128 / 11{,}160 & Adam $10^{-5}$ & constant \\
+    \multirow{2}{*}{Deep SVDD} & AE (70\%) & 200 / 35{,}000 & Adam $10^{-4}$, wd $5\times10^{-7}$
+      & $\times0.1$ at 5/7 of stage \\
+     & SVDD (30\%) & 200 / 15{,}000 & Adam $10^{-4}$, wd $5\times10^{-7}$
+      & $\times0.1$ at 1/3 of stage \\
+    IAD-ParT (weak) & & 512 / 19{,}531 & Ranger $10^{-4}$ & flat 70\%, then decay to 1\% \\
+    IAD-ParT (true labels) & & 512 / 19{,}531 & Ranger $10^{-3}$ & flat 70\%, then decay to 1\% \\
+    HL BDT & & -- & HGB, LR 0.1 & 50 members, $\leq200$ it., early stop \\
+    Linear CWoLa probe & & 4096 / 1 pass & Adam $10^{-3}$ & cosine to 0 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Learning rates.}
+We use the published learning rate of every method except for IAD-ParT.
+The official ParT learning rate $10^{-3}$ was tuned for fully
+supervised training; with weak labels the classifier stays at the prior
+(validation loss $=\ln2$ to within $10^{-5}$) and learns almost nothing. We
+lower it to $10^{-4}$ for weakly supervised IAD-ParT, and keep $10^{-3}$ 
+for the true-label IAD-ParT.
+This choice was made on the weak-label validation loss, so it needs no
+signal labels.
+
+\paragraph{Numerical precision.}
+All training uses bf16 mixed precision. Losses that are sensitive to
+precision are computed in fp32, including the contrastive and distillation
+losses, SIGReg, the NAE energies and Langevin chains, and the Deep SVDD
+center. Every test-time forward pass and every anomaly score is computed in
+fp32. This matters because the outputs of a weakly supervised classifier
+can differ between jets by less than the resolution of bf16
+($\sim\!4\times10^{-3}$ relative), and scoring such a model in bf16
+collapses its AUC to 0.5 even when the same weights reach an AUC of 0.8 in
+fp32.
+
+\paragraph{Model selection.}
+Every method is scored with its final model. With a single pass there is no
+overfitting for early stopping to prevent, and for weakly supervised
+methods the validation loss changes so little that noise can dominate it,
+so selecting the minimum validation loss risks choosing an undertrained
+early checkpoint. We keep two exceptions that are part of the published
+methods: the NAE selects its checkpoint with its own label-free criterion
+(the smallest $|\langle E_+\rangle-\langle E_-\rangle|$), and each HL BDT
+ensemble member early-stops on its own random 50\% validation split, as in
+Finke et al. The pretrained supervised ParT is used as released.
+
+\paragraph{AnomalyCLR on single jets.}
+AnomalyCLR was designed for whole events made of a few reconstructed
+objects. We apply it to single jets by treating constituents as objects.
+The positive rotation becomes a rotation of the constituents in the
+$(\Delta\eta,\Delta\phi)$ plane about the $\pT$ centroid. The energy
+smearing is applied to the summed neutral $\pT$, and the neutral
+constituents are then rescaled uniformly. The three anomalous augmentations
+act on constituents: two add new constituents (random particles, or
+collinear copies with the total $\pT$ redistributed), and the third rescales
+the $\pT$ of all constituents by a common factor drawn from $U[1,5]$. Loss,
+network, and optimizer are unchanged. \todo{table of the mapping}
+
+\paragraph{Jet centering for JetCLR and AnomalyCLR.}
+Both methods expect jets centered on their $\pT$ centroid, as in their
+released datasets. JetClass constituent coordinates are given relative to
+the jet axis, so we re-center the jets for these two methods.
+
+\paragraph{Image methods.}
+CNN AE, NAE, and Deep SVDD share the NAE pixelization ($40\times40$), so
+that they see identical images.
+
+\paragraph{NAE batch size.}
+With the published autoencoder batch size (2048), the budget gives only
+$\sim$4k pretraining steps, during which the autoencoder stays on a
+collapsed constant-output plateau. We use batch size 128 for it to escape.
+
+\paragraph{HL BDT.}
+The \texttt{sk\_cathode} wrapper fits on data that include its own
+validation split; we re-implement it to fit on the training split only.
+
+\paragraph{IAD-ParT.}
+Besides the learning rate above, the initialization follows the original
+ParT paper code.
+
+\paragraph{Linear CWoLa probe.}
+The probe classifies the backbone embeddings of the 5M mixture jets against
+those of the 5M reference jets. Embeddings are computed in fp32 and
+ZCA-whitened with statistics from the reference jets. Whitening puts the
+very different embedding scales of different methods on a common footing,
+so one optimizer setting applies to all, and an invertible linear map does
+not change what a linear head can represent. The probe is trained with one
+shuffled pass over all 10M jets, with batch size 4096 and Adam at learning
+rate $10^{-3}$ with cosine annealing.
+
 \section{Technical appendices and supplementary material}
 \label{app:supp}
-\placeholder{Implementation details, full hyperparameter tables for all
-methods, per-class results, and additional figures.}
+\placeholder{Implementation details, per-class results, and additional
+figures.}
+
+\subsection{Performance versus signal fraction}
+\label{app:figures}
+Figures~\ref{fig:eps-scan-sm4}--\ref{fig:app-qcd-rej} show the AUC, the maximum SIC, and the background rejection $1/\epsilon_B$ at $\epsilon_S=0.3$ as functions of the signal fraction $\eps$, for SM4, LOCO, and QCD in turn. The line styles are explained in Fig.~\ref{fig:eps-scan-sm4}. The SIC and rejection panels use a logarithmic axis; the maximum SIC is computed over $\epsilon_B\geq10^{-4}$.
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\linewidth]{figures/sm4_auc_vs_fraction.png}
+  \caption{\textbf{AUC versus signal fraction $\eps$ on the SM4 task}. Solid lines: weakly supervised methods at each $\eps$. Horizontal dashed and dotted lines: signal-agnostic scores, independent of $\eps$. Dash-dotted grey line: supervised ParT; star: IAD-ParT with true labels at $\eps=10^{-2}$.}
+  \label{fig:eps-scan-sm4}
+\end{figure}
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\linewidth]{figures/sm4_sic_max_vs_fraction.png}
+  \caption{Maximum SIC versus signal fraction $\eps$ on the SM4 task.}
+  \label{fig:app-sm4-sic}
+\end{figure}
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\linewidth]{figures/sm4_rej_at_effs30_vs_fraction.png}
+  \caption{Background rejection $1/\epsilon_B$ at $\epsilon_S=0.3$ versus signal fraction $\eps$ on the SM4 task.}
+  \label{fig:app-sm4-rej}
+\end{figure}
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\linewidth]{figures/loco_auc_vs_fraction.png}
+  \caption{AUC versus signal fraction $\eps$ for the ten leave-one-class-out tasks; the panel title names the held-out (signal) class.}
+  \label{fig:eps-scan-loco}
+\end{figure}
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\linewidth]{figures/loco_sic_max_vs_fraction.png}
+  \caption{Maximum SIC versus signal fraction $\eps$ on the ten leave-one-class-out tasks.}
+  \label{fig:app-loco-sic}
+\end{figure}
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\linewidth]{figures/loco_rej_at_effs30_vs_fraction.png}
+  \caption{Background rejection $1/\epsilon_B$ at $\epsilon_S=0.3$ versus signal fraction $\eps$ on the ten leave-one-class-out tasks.}
+  \label{fig:app-loco-rej}
+\end{figure}
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\linewidth]{figures/qcd_auc_vs_fraction.png}
+  \caption{AUC versus signal fraction $\eps$ on the QCD-background task, one panel per signal class.}
+  \label{fig:eps-scan}
+\end{figure}
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\linewidth]{figures/qcd_sic_max_vs_fraction.png}
+  \caption{Maximum SIC versus signal fraction $\eps$ on the QCD-background task.}
+  \label{fig:app-qcd-sic}
+\end{figure}
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\linewidth]{figures/qcd_rej_at_effs30_vs_fraction.png}
+  \caption{Background rejection $1/\epsilon_B$ at $\epsilon_S=0.3$ versus signal fraction $\eps$ on the QCD-background task.}
+  \label{fig:app-qcd-rej}
+\end{figure}
 
 % ===========================================================================
 % NeurIPS paper checklist (required). Add checklist.tex from the official

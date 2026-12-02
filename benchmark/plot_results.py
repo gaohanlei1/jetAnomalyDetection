@@ -12,8 +12,8 @@ saturated colour (blues, bold); each baseline has one muted hue -- deep tone for
 unsupervised line, pale tint for its weakly supervised curve, thin lines. All of it is
 set in the STYLE dict at the top of this file. Unsupervised scores are PRE-DECLARED
 per method (no picking the best score on the test set): k = 30 follows jBOT's
-default. LeJEPA is shown on its pre-projector backbone embedding ("LeJEPA") and
-on its representation-head output ("LeJEPA proj."). SIC and background rejection
+default. LeJEPA is shown only on its pre-projector backbone embedding ("LeJet",
+kNN30 and linear CWoLa on the CLS state). SIC and background rejection
 use a log y-axis; the small arrow in each panel marks the better direction.
 
     python benchmark/run_benchmark.py --aggregate --out runs/benchmark
@@ -44,10 +44,8 @@ import pandas as pd
 DASH, DASHDOT, DOT = (0, (4.5, 2.5)), (0, (6, 2, 1.5, 2)), (0, (1, 1.6))
 STYLE = {
     # ---- LeJEPA (ours): the only saturated colour -- the "sea" blues; bold ----
-    "LeJEPA + linear CWoLa":       dict(color="#3282B8", ls="-",  marker="o",  lw=2.4, ms=6.0, z=5, mew=0.9),
-    "LeJEPA proj. + linear CWoLa": dict(color="#8EC3E6", ls="-",  marker="o",  lw=2.4, ms=6.0, z=4, mew=0.9),
-    "LeJEPA kNN30":                dict(color="#005A9C", ls=DASH, marker=None, lw=2.4, z=4),
-    "LeJEPA proj. kNN30":          dict(color="#60A5D6", ls=DASH, marker=None, lw=2.4, z=4),
+    "LeJet + linear CWoLa":       dict(color="#3282B8", ls="-",  marker="o",  lw=2.4, ms=6.0, z=5, mew=0.9),
+    "LeJet":                dict(color="#005A9C", ls=DASH, marker=None, lw=2.4, z=4),
     # ---- weakly supervised baselines: pale ("虚") tints, thin, small markers ----
     "JetCLR + linear CWoLa":       dict(color="#A6A3D6", ls="-",  marker="s",  lw=0.8, ms=3.5, z=3, mew=0.2),
     "jBOT + linear CWoLa":         dict(color="#B4C48A", ls="-",  marker="v",  lw=0.8, ms=3.5, z=3, mew=0.2),
@@ -87,8 +85,7 @@ plt.rcParams.update({
 
 # Which numbers each legend entry shows (data selection only; styling is in STYLE above).
 CWOLA = [  # legend name, method, CWoLa representation ("cls" = LeJEPA backbone embedding)
-    ("LeJEPA + linear CWoLa", "lejepa", "cls"),
-    ("LeJEPA proj. + linear CWoLa", "lejepa", "rep"),
+    ("LeJet + linear CWoLa", "lejepa", "cls"),
     ("JetCLR + linear CWoLa", "jetclr", "rep"),
     ("jBOT + linear CWoLa", "jbot", "rep"),
     ("AnomalyCLR + linear CWoLa", "anomalyclr", "rep"),
@@ -96,8 +93,7 @@ CWOLA = [  # legend name, method, CWoLa representation ("cls" = LeJEPA backbone 
 ]
 IAD = [("IAD ParT", "weak"), ("IAD ParT, true labels", "truth")]
 UNSUP = [  # legend name, method, pre-declared score
-    ("LeJEPA kNN30", "lejepa", "cls_knn30"),
-    ("LeJEPA proj. kNN30", "lejepa", "knn30"),
+    ("LeJet", "lejepa", "cls_knn30"),
     ("JetCLR", "jetclr", "knn30_l2"),
     ("jBOT", "jbot", "knn30_l2"),
     ("AnomalyCLR", "anomalyclr", "rep_ae_mse"),
@@ -260,6 +256,7 @@ def main():
     cw["representation"] = cw["representation"].fillna("rep")
     figdir = a.out / "figures"
     figdir.mkdir(exist_ok=True)
+    un = un[un["seed"].astype(str) == "seed0"]   # drop superseded runs (e.g. CNN AE old_earlystop)
     clean = un[un["variant"].astype(str).str.startswith("clean") | un["method"].str.startswith("iad_part")]
     tasks = list(un["task"].unique())
 

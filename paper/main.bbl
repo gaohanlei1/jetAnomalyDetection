@@ -1,0 +1,180 @@
+\begin{thebibliography}{31}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Assran et~al.(2023)Assran, Duval, Misra, Bojanowski, Vincent, Rabbat, LeCun, and Ballas]{assran2023ijepa}
+Mahmoud Assran, Quentin Duval, Ishan Misra, Piotr Bojanowski, Pascal Vincent, Michael Rabbat, Yann LeCun, and Nicolas Ballas.
+\newblock Self-supervised learning from images with a joint-embedding predictive architecture.
+\newblock In \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, pages 15619--15629, 2023.
+
+\bibitem[Balestriero and LeCun(2025)]{balestriero2025lejepa}
+Randall Balestriero and Yann LeCun.
+\newblock {LeJEPA}: Provable and scalable self-supervised learning without the heuristics.
+\newblock \emph{arXiv preprint arXiv:2511.08544}, 2025.
+\newblock URL \url{https://arxiv.org/abs/2511.08544}.
+
+\bibitem[Bardhan et~al.(2025)Bardhan, Agrawal, Tilak, Neeraj, and Mitra]{bardhan2025hepjepa}
+Jai Bardhan, Radhikesh Agrawal, Abhiram Tilak, Cyrin Neeraj, and Subhadip Mitra.
+\newblock {HEP-JEPA}: A foundation model for collider physics using joint embedding predictive architecture.
+\newblock \emph{arXiv preprint arXiv:2502.03933}, 2025.
+
+\bibitem[Caron et~al.(2021)Caron, Touvron, Misra, J{\'e}gou, Mairal, Bojanowski, and Joulin]{caron2021dino}
+Mathilde Caron, Hugo Touvron, Ishan Misra, Herv{\'e} J{\'e}gou, Julien Mairal, Piotr Bojanowski, and Armand Joulin.
+\newblock Emerging properties in self-supervised vision transformers.
+\newblock In \emph{Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV)}, pages 9650--9660, 2021.
+
+\bibitem[Chen et~al.(2020)Chen, Kornblith, Norouzi, and Hinton]{chen2020simclr}
+Ting Chen, Simon Kornblith, Mohammad Norouzi, and Geoffrey Hinton.
+\newblock A simple framework for contrastive learning of visual representations.
+\newblock In \emph{Proceedings of the 37th International Conference on Machine Learning}, volume 119 of \emph{Proceedings of Machine Learning Research}, pages 1597--1607, 2020.
+
+\bibitem[Collins et~al.(2018)Collins, Howe, and Nachman]{collins2018cwolahunting}
+Jack~H. Collins, Kiel Howe, and Benjamin Nachman.
+\newblock Anomaly detection for resonant new physics with machine learning.
+\newblock \emph{Phys. Rev. Lett.}, 121:\penalty0 241803, 2018.
+\newblock \doi{10.1103/PhysRevLett.121.241803}.
+
+\bibitem[Collins et~al.(2019)Collins, Howe, and Nachman]{collins2019bumphunt}
+Jack~H. Collins, Kiel Howe, and Benjamin Nachman.
+\newblock Extending the bump hunt with machine learning.
+\newblock \emph{Phys. Rev. D}, 99\penalty0 (1):\penalty0 014038, 2019.
+\newblock \doi{10.1103/PhysRevD.99.014038}.
+
+\bibitem[Collins et~al.(2021)Collins, Mart{\'\i}n-Ramiro, Nachman, and Shih]{collins2021comparing}
+Jack~H. Collins, Pablo Mart{\'\i}n-Ramiro, Benjamin Nachman, and David Shih.
+\newblock Comparing weak- and unsupervised methods for resonant anomaly detection.
+\newblock \emph{Eur. Phys. J. C}, 81\penalty0 (7):\penalty0 617, 2021.
+\newblock \doi{10.1140/epjc/s10052-021-09389-x}.
+
+\bibitem[Das et~al.(2023)Das, Kasieczka, and Shih]{das2023ranode}
+Ranit Das, Gregor Kasieczka, and David Shih.
+\newblock Residual {ANODE}.
+\newblock \emph{arXiv preprint arXiv:2312.11629}, 2023.
+
+\bibitem[Dillon et~al.(2022{\natexlab{a}})Dillon, Kasieczka, Olischlager, Plehn, Sorrenson, and Vogel]{dillon2022jetclr}
+Barry~M. Dillon, Gregor Kasieczka, Hans Olischlager, Tilman Plehn, Peter Sorrenson, and Lorenz Vogel.
+\newblock Symmetries, safety, and self-supervision.
+\newblock \emph{SciPost Phys.}, 12\penalty0 (6):\penalty0 188, 2022{\natexlab{a}}.
+\newblock \doi{10.21468/SciPostPhys.12.6.188}.
+
+\bibitem[Dillon et~al.(2022{\natexlab{b}})Dillon, Mastandrea, and Nachman]{dillon2022selfsupervisedad}
+Barry~M. Dillon, Radha Mastandrea, and Benjamin Nachman.
+\newblock Self-supervised anomaly detection for new physics.
+\newblock \emph{Phys. Rev. D}, 106\penalty0 (5):\penalty0 056005, 2022{\natexlab{b}}.
+
+\bibitem[Dillon et~al.(2023)Dillon, Favaro, Plehn, Sorrenson, and Kr{\"a}mer]{dillon2023nae}
+Barry~M. Dillon, Luigi Favaro, Tilman Plehn, Peter Sorrenson, and Michael Kr{\"a}mer.
+\newblock A normalized autoencoder for {LHC} triggers.
+\newblock \emph{SciPost Phys. Core}, 6:\penalty0 074, 2023.
+\newblock \doi{10.21468/SciPostPhysCore.6.4.074}.
+
+\bibitem[Dillon et~al.(2024)Dillon, Favaro, Feiden, Modak, and Plehn]{dillon2024anomalyclr}
+Barry~M. Dillon, Luigi Favaro, Friedrich Feiden, Tanmoy Modak, and Tilman Plehn.
+\newblock Anomalies, representations, and self-supervision.
+\newblock \emph{SciPost Phys. Core}, 7:\penalty0 056, 2024.
+\newblock \doi{10.21468/SciPostPhysCore.7.3.056}.
+
+\bibitem[Farina et~al.(2020)Farina, Nakai, and Shih]{farina2020autoencoders}
+Marco Farina, Yuichiro Nakai, and David Shih.
+\newblock Searching for new physics with deep autoencoders.
+\newblock \emph{Phys. Rev. D}, 101:\penalty0 075021, 2020.
+\newblock \doi{10.1103/PhysRevD.101.075021}.
+
+\bibitem[Favaro et~al.(2025)Favaro, Kr{\"a}mer, Modak, Plehn, and R{\"u}schkamp]{favaro2025darkclr}
+Luigi Favaro, Michael Kr{\"a}mer, Tanmoy Modak, Tilman Plehn, and Jan R{\"u}schkamp.
+\newblock Semi-visible jets, energy-based models, and self-supervision.
+\newblock \emph{SciPost Phys.}, 18:\penalty0 042, 2025.
+
+\bibitem[Finke et~al.(2021)Finke, Kr{\"a}mer, Morandini, M{\"u}ck, and Oleksiyuk]{finke2021autoencoders}
+Thorben Finke, Michael Kr{\"a}mer, Alessandro Morandini, Alexander M{\"u}ck, and Ivan Oleksiyuk.
+\newblock Autoencoders for unsupervised anomaly detection in high energy physics.
+\newblock \emph{JHEP}, 06:\penalty0 161, 2021.
+\newblock \doi{10.1007/JHEP06(2021)161}.
+
+\bibitem[Finke et~al.(2024)Finke, Hein, Kasieczka, Kr{\"a}mer, M{\"u}ck, Prangchaikul, Quadfasel, Shih, and Sommerhalder]{finke2024backtoroots}
+Thorben Finke, Marie Hein, Gregor Kasieczka, Michael Kr{\"a}mer, Alexander M{\"u}ck, Parada Prangchaikul, Tobias Quadfasel, David Shih, and Manuel Sommerhalder.
+\newblock Back to the roots: Tree-based algorithms for weakly supervised anomaly detection.
+\newblock \emph{Phys. Rev. D}, 109\penalty0 (3):\penalty0 034033, 2024.
+\newblock \doi{10.1103/PhysRevD.109.034033}.
+
+\bibitem[Golling et~al.(2024)Golling, Heinrich, Kagan, Klein, Leigh, Osadchy, and Raine]{golling2024mpm}
+Tobias Golling, Lukas Heinrich, Michael Kagan, Samuel Klein, Matthew Leigh, Margarita Osadchy, and John~Andrew Raine.
+\newblock Masked particle modeling on sets: towards self-supervised high energy physics foundation models.
+\newblock \emph{Mach. Learn.: Sci. Technol.}, 5:\penalty0 035074, 2024.
+
+\bibitem[Hallin et~al.(2022)Hallin, Isaacson, Kasieczka, Krause, Nachman, Quadfasel, Schlaffer, Shih, and Sommerhalder]{hallin2022cathode}
+Anna Hallin, Joshua Isaacson, Gregor Kasieczka, Claudius Krause, Benjamin Nachman, Tobias Quadfasel, Matthias Schlaffer, David Shih, and Manuel Sommerhalder.
+\newblock Classifying anomalies through outer density estimation.
+\newblock \emph{Phys. Rev. D}, 106:\penalty0 055006, 2022.
+\newblock \doi{10.1103/PhysRevD.106.055006}.
+
+\bibitem[Harris et~al.(2025)Harris, Krupa, Kagan, Maier, and Woodward]{harris2025rs3l}
+Philip Harris, Jeffrey Krupa, Michael Kagan, Benedikt Maier, and Nathaniel Woodward.
+\newblock Resimulation-based self-supervised learning for pretraining physics foundation models.
+\newblock \emph{Phys. Rev. D}, 111:\penalty0 032010, 2025.
+
+\bibitem[Heimel et~al.(2019)Heimel, Kasieczka, Plehn, and Thompson]{heimel2019qcdorwhat}
+Theo Heimel, Gregor Kasieczka, Tilman Plehn, and Jennifer~M. Thompson.
+\newblock {QCD} or what?
+\newblock \emph{SciPost Phys.}, 6:\penalty0 030, 2019.
+\newblock \doi{10.21468/SciPostPhys.6.3.030}.
+
+\bibitem[Kasieczka et~al.(2021)Kasieczka, Nachman, Shih, et~al.]{kasieczka2021lhco}
+Gregor Kasieczka, Benjamin Nachman, David Shih, et~al.
+\newblock The {LHC} olympics 2020: A community challenge for anomaly detection in high energy physics.
+\newblock \emph{Rept. Prog. Phys.}, 84\penalty0 (12):\penalty0 124201, 2021.
+\newblock \doi{10.1088/1361-6633/ac36b9}.
+
+\bibitem[Metodiev et~al.(2017)Metodiev, Nachman, and Thaler]{metodiev2017cwola}
+Eric~M. Metodiev, Benjamin Nachman, and Jesse Thaler.
+\newblock Classification without labels: Learning from mixed samples in high energy physics.
+\newblock \emph{JHEP}, 10:\penalty0 174, 2017.
+\newblock \doi{10.1007/JHEP10(2017)174}.
+
+\bibitem[Nachman and Shih(2020)]{nachman2020anode}
+Benjamin Nachman and David Shih.
+\newblock Anomaly detection with density estimation.
+\newblock \emph{Phys. Rev. D}, 101:\penalty0 075042, 2020.
+\newblock \doi{10.1103/PhysRevD.101.075042}.
+
+\bibitem[Qu et~al.(2022)Qu, Li, and Qian]{qu2022part}
+Huilin Qu, Congqiao Li, and Sitian Qian.
+\newblock Particle transformer for jet tagging.
+\newblock In \emph{Proceedings of the 39th International Conference on Machine Learning}, volume 162 of \emph{Proceedings of Machine Learning Research}, pages 18281--18292, 2022.
+
+\bibitem[Raine et~al.(2023)Raine, Klein, Sengupta, and Golling]{raine2023curtains}
+John~Andrew Raine, Samuel Klein, Debajyoti Sengupta, and Tobias Golling.
+\newblock {CURTAINs} for your sliding window: Constructing unobserved regions by transforming adjacent intervals.
+\newblock \emph{Front. Big Data}, 6:\penalty0 899345, 2023.
+\newblock \doi{10.3389/fdata.2023.899345}.
+
+\bibitem[Ruff et~al.(2018)Ruff, Vandermeulen, G{\"o}rnitz, Deecke, Siddiqui, Binder, M{\"u}ller, and Kloft]{ruff2018deepsvdd}
+Lukas Ruff, Robert~A. Vandermeulen, Nico G{\"o}rnitz, Lucas Deecke, Shoaib~A. Siddiqui, Alexander Binder, Emmanuel M{\"u}ller, and Marius Kloft.
+\newblock Deep one-class classification.
+\newblock In \emph{Proceedings of the 35th International Conference on Machine Learning}, volume~80 of \emph{Proceedings of Machine Learning Research}, pages 4393--4402, 2018.
+
+\bibitem[Tsoi and Rankin(2026)]{tsoi2026jbot}
+Ho~Fung Tsoi and Dylan Rankin.
+\newblock {jBOT}: Semantic jet representation clustering emerges from self-distillation.
+\newblock \emph{SciPost Phys.}, 21\penalty0 (3):\penalty0 053, 2026.
+
+\bibitem[Vaswani et~al.(2017)Vaswani, Shazeer, Parmar, Uszkoreit, Jones, Gomez, Kaiser, and Polosukhin]{vaswani2017attention}
+Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan~N. Gomez, {\L}ukasz Kaiser, and Illia Polosukhin.
+\newblock Attention is all you need.
+\newblock In \emph{Advances in Neural Information Processing Systems}, volume~30, pages 5998--6008, 2017.
+\newblock URL \url{https://proceedings.neurips.cc/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html}.
+
+\bibitem[Yoon et~al.(2021)Yoon, Noh, and Park]{yoon2021nae}
+Sangwoong Yoon, Yung-Kyun Noh, and Frank~Chongwoo Park.
+\newblock Autoencoding under normalization constraints.
+\newblock In \emph{Proceedings of the 38th International Conference on Machine Learning}, volume 139 of \emph{Proceedings of Machine Learning Research}, pages 12087--12097, 2021.
+
+\bibitem[Zhou et~al.(2022)Zhou, Wei, Wang, Shen, Xie, Yuille, and Kong]{zhou2022ibot}
+Jinghao Zhou, Chen Wei, Huiyu Wang, Wei Shen, Cihang Xie, Alan Yuille, and Tao Kong.
+\newblock {iBOT}: Image {BERT} pre-training with online tokenizer.
+\newblock In \emph{International Conference on Learning Representations}, 2022.
+
+\end{thebibliography}

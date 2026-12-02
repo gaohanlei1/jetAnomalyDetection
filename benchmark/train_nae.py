@@ -42,6 +42,33 @@ from benchmark import common as C
 from benchmark.image_data import batched, image_stream, images, take_cat
 from models.jet_image_models import NAE, NAEConfig
 
+# Abort instead of training on if more than this fraction of a phase's steps is skipped.
+MAX_SKIP_FRACTION = 0.01
+
+
+def guarded_step(opt, model, loss, clip=None) -> bool:
+    """Backward + step, skipping the update when the loss or the gradient norm is
+    not finite (one NaN batch would otherwise reach every weight through Adam; the
+    gradient clip does not help, since clipping a NaN norm gives NaN). Returns
+    whether the step was taken."""
+    opt.zero_grad(set_to_none=True)
+    if not torch.isfinite(loss):
+        return False
+    loss.backward()
+    norm = torch.nn.utils.clip_grad_norm_(model.parameters(), clip if clip else float("inf"))
+    if not torch.isfinite(norm):
+        opt.zero_grad(set_to_none=True)
+        return False
+    opt.step()
+    return True
+
+
+def check_skips(phase: str, skipped: int, total: int) -> None:
+    if skipped:
+        print(f"[nae] WARNING {phase}: skipped {skipped}/{total} non-finite steps", flush=True)
+    if skipped > MAX_SKIP_FRACTION * total:
+        raise RuntimeError(f"{phase}: {skipped}/{total} steps were non-finite; training diverged.")
+
 
 def main():
     p = C.base_parser(__doc__)
@@ -86,16 +113,16 @@ def main():
     ae_iters = C.budget_steps(args, ae_bs, ae_share)
     opt = torch.optim.Adam(model.parameters(), lr=cfg_m.ae_lr)
     step, t0 = 0, time.time()
+    skipped = {"AE pre-training": 0, "NAE": 0}
     while step < ae_iters:
         model.train()
         for xb in iter(lambda: take_cat(stream, ae_chunks), None):
             with C.autocast(dev, bf16 and args.ae_bf16):
                 recon = model.decoder(model.encode(xb))
             loss = (recon.float() - xb).pow(2).flatten(1).mean(1).mean() + model.regulariser()
-            opt.zero_grad(set_to_none=True)
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), cfg_m.ae_clip_grad)
-            opt.step()
+            if not guarded_step(opt, model, loss, cfg_m.ae_clip_grad):
+                skipped["AE pre-training"] += 1
+                check_skips("AE pre-training", skipped["AE pre-training"], ae_iters)
             hist.log_train({"total_loss": loss.item()})
             step += 1
             if step % 500 == 0 or step == ae_iters:
@@ -108,6 +135,7 @@ def main():
                 model.train()
             if step >= ae_iters:
                 break
+    check_skips("AE pre-training", skipped["AE pre-training"], ae_iters)
     torch.save(model.state_dict(), out / "ae_pretrained.pt")
 
     # ---------------- NAE training (fp32) ----------------
@@ -121,9 +149,9 @@ def main():
         for xb in iter(lambda: next(stream), None):
             model.train()
             loss, pos_e, neg_e = model.nae_loss(xb)
-            opt.zero_grad(set_to_none=True)
-            loss.backward()
-            opt.step()
+            if not guarded_step(opt, model, loss):
+                skipped["NAE"] += 1
+                check_skips("NAE", skipped["NAE"], nae_iters)
             hist.log_train({"total_loss": loss.item(), "pos_energy": pos_e.mean().item(),
                             "neg_energy": neg_e.mean().item()})
             step += 1
@@ -144,6 +172,7 @@ def main():
                       f" ({time.time()-t0:.0f}s)", flush=True)
             if step >= nae_iters:
                 break
+    check_skips("NAE", skipped["NAE"], nae_iters)
     C.write_json(out / "history.json", hist.to_dict())
     model.eval()
     x_te, labels = images(C.test_segments(cfg), dev, sigma=1.0, num_workers=args.num_workers)
@@ -160,7 +189,8 @@ def main():
     ae.load_state_dict(torch.load(out / "ae_pretrained.pt", map_location=dev))
     ae.eval()
     scores["ae_pretrain_energy"] = batched(ae.energy, x_te)
-    C.finalize(out, task, scores, labels, extra={"selected_iteration": best_step})
+    C.finalize(out, task, scores, labels, extra={"selected_iteration": best_step,
+                                                     "skipped_nonfinite_steps": skipped})
 
 
 if __name__ == "__main__":

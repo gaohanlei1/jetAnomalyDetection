@@ -1203,6 +1203,7 @@ class TrainLeJEPAParticleTransformer:
             ffn_mult=self.args.ffn_mult,
             dropout=self.args.dropout,
             representation_dim=self.args.representation_dim,
+            projector=self.args.projector,
             use_pairwise_bias=not self.args.no_pairwise_bias,
             pairwise_hidden_dim=self.args.pairwise_hidden_dim,
             pairwise_num_features=self.args.pairwise_num_features,
@@ -1271,6 +1272,8 @@ class TrainLeJEPAParticleTransformer:
             sigreg_weight=self.args.sigreg_weight,
             epps_pulley_num_points=self.args.epps_pulley_num_points,
             num_slices=self.args.num_slices,
+            min_eig_slice_weight=self.args.sigreg_min_eig_slice_weight,
+            regularizer=self.args.regularizer,
         )
         triplet_loss_config = TripletLossConfig(
             triplet_weight=self.args.triplet_weight,
@@ -2104,6 +2107,7 @@ class TrainLeJEPAParticleTransformer:
             "batch_size": self.args.batch_size,
             "embed_dim": self.args.embed_dim,
             "representation_dim": self.args.representation_dim,
+            "projector": self.args.projector,
             "num_layers": self.args.num_layers,
             "num_heads": self.args.num_heads,
             "ffn_mult": self.args.ffn_mult,
@@ -2142,6 +2146,8 @@ class TrainLeJEPAParticleTransformer:
             "sigreg_weight": self.args.sigreg_weight,
             "epps_pulley_num_points": self.args.epps_pulley_num_points,
             "num_slices": self.args.num_slices,
+            "sigreg_min_eig_slice_weight": self.args.sigreg_min_eig_slice_weight,
+            "regularizer": self.args.regularizer,
 
             # Evaluation.
             "anomaly_score": self.args.anomaly_score,
@@ -2924,6 +2930,14 @@ if __name__ == "__main__":
         help="Output representation dimension. Default: 128.",
     )
     parser.add_argument(
+        "--projector",
+        choices=["mlp", "linear"],
+        default="mlp",
+        help="Projection head after the CLS embedding: 'mlp' (RMSNorm-Linear-SiLU-"
+             "Dropout-Linear) or 'linear' (one Linear embed_dim -> representation_dim). "
+             "Default: mlp.",
+    )
+    parser.add_argument(
         "--num-layers",
         type=int,
         default=8,
@@ -3044,6 +3058,23 @@ if __name__ == "__main__":
         type=int,
         default=1024,
         help="Number of random slices for multivariate SIGReg. Default: 1024.",
+    )
+    parser.add_argument(
+        "--sigreg-min-eig-slice-weight",
+        type=float,
+        default=0.0,
+        help="Ablation: weight w of one extra SIGReg slice along the smallest-eigenvalue "
+             "direction of an EMA covariance of the view embeddings; "
+             "SIGReg = mean(random slices) + w * extra. Default 0 (off).",
+    )
+    parser.add_argument(
+        "--regularizer",
+        choices=["sigreg", "visreg"],
+        default="sigreg",
+        help="Ablation: 'visreg' replaces SIGReg by VISReg (arXiv 2606.02572: scale + "
+             "sliced-quantile shape + centering, --num-slices fresh slices per step), "
+             "still weighted by --sigreg-weight. Paper form: --invariant-weight 1-lam "
+             "--sigreg-weight lam. Default: sigreg.",
     )
     parser.add_argument(
         "--classification-weight",

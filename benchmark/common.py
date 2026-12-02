@@ -663,14 +663,21 @@ def mahalanobis_scores(bank: np.ndarray, queries: np.ndarray, reg: float = 1e-6)
 
 
 def roc_metrics(bkg: np.ndarray, sig: np.ndarray, eff_b_floor: float = 1e-4) -> Dict[str, float]:
-    """AUC, max SIC (eps_S / sqrt(eps_B) with eps_B >= floor), 1/eps_B at eps_S."""
+    """AUC, max SIC (eps_S / sqrt(eps_B) with eps_B >= floor), 1/eps_B at eps_S.
+
+    A few non-finite scores (e.g. an infinite energy) count as maximally anomalous.
+    If NO score is finite (a diverged model), every metric is NaN -- mapping them to
+    a constant would report a silent AUC 0.5 / SIC 1.0 as if it were a result."""
     from sklearn.metrics import roc_auc_score, roc_curve
 
     y = np.concatenate([np.zeros(len(bkg)), np.ones(len(sig))])
     s = np.concatenate([bkg, sig]).astype(np.float64)
     finite = np.isfinite(s)
+    if not finite.any():
+        nan = float("nan")
+        return {"auc": nan, "sic_max": nan, "rej_at_effs30": nan, "rej_at_effs50": nan}
     if not finite.all():
-        s = np.where(finite, s, np.nanmax(s[finite]) if finite.any() else 0.0)
+        s = np.where(finite, s, np.nanmax(s[finite]))
     auc = float(roc_auc_score(y, s))
     fpr, tpr, _ = roc_curve(y, s)
     floor = max(eff_b_floor, 1.0 / max(1, len(bkg)))
@@ -714,6 +721,18 @@ def finalize(out: Path, task: Task, scores: Dict[str, np.ndarray], labels: np.nd
     Higher score == more anomalous."""
     metrics = {"task": task.to_dict(), "metrics": task_metrics(scores, labels, task),
                "eval_dtype": EVAL_DTYPE}
+    # Diverged / degenerate scores: record and warn loudly instead of passing as results.
+    health = {}
+    for name, v in scores.items():
+        v = np.asarray(v, dtype=np.float64)
+        fin = np.isfinite(v)
+        n_bad, constant = int((~fin).sum()), bool(fin.any() and np.ptp(v[fin]) == 0)
+        if n_bad or constant:
+            health[name] = {"nonfinite": n_bad, "total": int(v.size), "constant": constant}
+            print(f"[finalize] WARNING score '{name}': {n_bad}/{v.size} non-finite"
+                  f"{', constant over all finite jets' if constant else ''}", flush=True)
+    if health:
+        metrics["degenerate_scores"] = health
     if extra:
         metrics.update(extra)
     write_json(out / f"{tag}_metrics.json", metrics)

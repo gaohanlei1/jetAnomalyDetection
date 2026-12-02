@@ -283,7 +283,7 @@ def sample_langevin(x, energy, stepsize, n_steps, noise_scale, clip_grad, spheri
         if clip_x is not None:
             y = y.clamp(clip_x[0], clip_x[1])
         if spherical:
-            y = y / y.norm(dim=1, p=2, keepdim=True)
+            y = y / y.norm(dim=1, p=2, keepdim=True).clamp_min(1e-12)
         y.requires_grad_(True)
         e_y = energy(y)
         g_y = torch.autograd.grad(e_y.sum(), y)[0]
@@ -318,7 +318,10 @@ class NAE(nn.Module):
 
     def encode(self, x):
         z = self.encoder(x)
-        return z / z.norm(dim=1, keepdim=True)
+        # eps: without it a latent at the origin gives 0/0 = NaN (or an infinite
+        # gradient), which one batch spreads to every weight -- the likely cause of
+        # the sudden NaN in 6 of 10 LOCO AE pre-trainings (2026-11-30 runs)
+        return z / z.norm(dim=1, keepdim=True).clamp_min(1e-12)
 
     def energy(self, x):
         """Per-pixel MSE (models/nae.py::forward)."""

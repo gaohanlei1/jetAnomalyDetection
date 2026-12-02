@@ -634,6 +634,7 @@ def build_model(
         dropout=float(summary.get("dropout", 0.1)),
         class_dropout=float(summary.get("class_dropout", 0.0)),
         representation_dim=int(summary["representation_dim"]),
+        projector=str(summary.get("projector", "mlp")),
         use_pairwise_bias=bool(summary.get("use_pairwise_bias", True)),
         pairwise_hidden_dim=int(summary.get("pairwise_hidden_dim", 64)),
         pairwise_num_features=int(summary.get("pairwise_num_features", 4)),

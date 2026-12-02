@@ -89,6 +89,9 @@ class ParticleTransformerConfig:
     dropout: float = 0.1
     class_dropout: float = 0.0
     representation_dim: int = 128
+    # Projection head: "mlp" (RMSNorm-Linear-SiLU-Dropout-Linear, default) or
+    # "linear" (a single Linear embed_dim -> representation_dim; ablation).
+    projector: str = "mlp"
 
     use_pairwise_bias: bool = True
     pairwise_hidden_dim: int = 64
@@ -818,9 +821,15 @@ class RepresentationHead(nn.Module):
         embed_dim: int,
         representation_dim: int,
         dropout: float = 0.1,
+        projector: str = "mlp",
     ):
         super().__init__()
 
+        if projector == "linear":
+            self.net = nn.Sequential(nn.Linear(embed_dim, representation_dim))
+            return
+        if projector != "mlp":
+            raise ValueError(f"unknown projector {projector!r}")
         self.net = nn.Sequential(
             RMSNorm(embed_dim),
             nn.Linear(embed_dim, embed_dim),
@@ -2215,6 +2224,19 @@ class LeJEPALossConfig:
 
     epps_pulley_num_points: int = 17
     num_slices: int = 1024
+    # Ablation: ONE extra slice along the eigenvector of the smallest eigenvalue
+    # of a running (EMA) covariance of the view embeddings, added with its own
+    # weight: SIGReg = mean(random slices) + min_eig_slice_weight * extra (0 = off).
+    min_eig_slice_weight: float = 0.0
+    min_eig_cov_momentum: float = 0.99
+    # Ablation: "visreg" replaces SIGReg by the VISReg regularizer (Wu, Balestriero,
+    # Levine, arXiv 2606.02572, Alg. 1); the result is still reported as
+    # sigreg_loss and weighted by sigreg_weight (their Eq. 9 form
+    # (1-lam) L_pred + lam L_reg is invariant_weight=1-lam, sigreg_weight=lam).
+    regularizer: str = "sigreg"
+    visreg_scale_weight: float = 1.0
+    visreg_shape_weight: float = 1.0
+    visreg_center_weight: float = 1.0
 
 
 # ------------------------------------------------------------
@@ -2375,6 +2397,56 @@ class LeJEPASIGRegLoss(nn.Module):
             univariate_test=univariate_test,
             num_slices=config.num_slices,
         )
+        # The min-eig slice reuses self.sigreg_loss_fn.univariate_test; it is NOT
+        # registered again here, which would duplicate its buffers in the state
+        # dict and break loading of checkpoints saved without them.
+        # Running covariance for the min-eigenvector slice (not checkpointed:
+        # non-persistent, so model state dicts are unchanged).
+        self.register_buffer("_ema_cov", torch.zeros(0), persistent=False)
+
+    @torch.no_grad()
+    def _min_eig_direction(self, z_views: torch.Tensor) -> torch.Tensor:
+        """Unit eigenvector of the smallest eigenvalue of an EMA covariance of
+        all views' embeddings. A single view's batch covariance (B = 128 <= D)
+        is singular by construction, so its null vector would be a sampling
+        artifact; the EMA accumulates ~1/(1-momentum) steps."""
+        z = z_views.detach().reshape(-1, z_views.size(-1)).double()
+        z = z - z.mean(0, keepdim=True)
+        cov = z.T @ z / max(1, z.size(0) - 1)
+        if self._ema_cov.numel() == 0:
+            self._ema_cov = cov
+        else:
+            m = self.config.min_eig_cov_momentum
+            self._ema_cov.mul_(m).add_(cov, alpha=1 - m)
+        _, vecs = torch.linalg.eigh(self._ema_cov)
+        return vecs[:, 0].to(z_views.dtype)
+
+    def _visreg(self, z_views: torch.Tensor):
+        """VISReg regularizer (arXiv 2606.02572, Algorithm 1), computed on each
+        view's (B, D) batch and averaged over views, like our SIGReg:
+            scale  = mean_d (1 - std_d)^2            (biased std, not detached)
+            shape  = mean_{k,i} (sort(Zt w_k)_i - Phi^-1(i/(B+1)))^2,
+                     Zt = (Z - mu) / (sg(std) + eps), w_k unit, K fresh each step
+            center = mean_d mu_d^2
+        Deviation: std = sqrt(var + 1e-8) so an exactly constant dimension has a
+        finite gradient (torch.std's backward is NaN there)."""
+        V, B, D = z_views.shape
+        mu = z_views.mean(dim=1, keepdim=True)                          # (V, 1, D)
+        zc = z_views - mu
+        std = (zc.pow(2).mean(dim=1, keepdim=True) + 1e-8).sqrt()       # (V, 1, D)
+        scale = (1.0 - std).pow(2).mean()
+        center = mu.pow(2).mean()
+        w = torch.randn(D, self.config.num_slices, device=z_views.device, dtype=z_views.dtype)
+        w = w / w.norm(p=2, dim=0, keepdim=True)
+        proj = (zc / (std.detach() + 1e-6)) @ w                          # (V, B, K)
+        u = torch.arange(1, B + 1, device=z_views.device, dtype=z_views.dtype) / (B + 1)
+        target = (torch.special.ndtri(u)).view(1, B, 1)
+        shape = (proj.sort(dim=1).values - target).pow(2).mean()
+        c = self.config
+        reg = (c.visreg_scale_weight * scale + c.visreg_shape_weight * shape
+               + c.visreg_center_weight * center)
+        return reg, {"visreg_scale": scale.detach(), "visreg_shape": shape.detach(),
+                     "visreg_center": center.detach()}
 
     def forward(self, z_views: torch.Tensor, num_global_views: int) -> Dict[str, torch.Tensor]:
         if z_views.ndim != 3:
@@ -2403,7 +2475,19 @@ class LeJEPASIGRegLoss(nn.Module):
         # view, mean over views and slices). Every view, in particular each
         # global view (closest to the clean jet), must be isotropic Gaussian on
         # its own, not just the pooled mixture of views.
-        sigreg_loss = self.sigreg_loss_fn(z_views)
+        out = {}
+        if getattr(self.config, "regularizer", "sigreg") == "visreg":
+            sigreg_loss, parts = self._visreg(z_views)
+            out.update(parts)
+        else:
+            sigreg_loss = self.sigreg_loss_fn(z_views)
+        w_extra = float(getattr(self.config, "min_eig_slice_weight", 0.0))
+        if w_extra > 0:
+            # mean over the random slices (official SIGReg) + separately weighted min-eig slice
+            u = self._min_eig_direction(z_views)
+            extra = self.sigreg_loss_fn.univariate_test((z_views @ u).unsqueeze(-1)).mean()   # mean over views
+            sigreg_loss = sigreg_loss + w_extra * extra
+            out["sigreg_min_eig_slice"] = extra.detach()
 
         total_loss = (
             self.config.invariant_weight * invariant_loss
@@ -2414,6 +2498,7 @@ class LeJEPASIGRegLoss(nn.Module):
             "total_loss": total_loss,
             "invariant_loss": invariant_loss,
             "sigreg_loss": sigreg_loss,
+            **out,
         }
 
 
@@ -2656,6 +2741,7 @@ class LeJEPAParticleTransformerRepresentation(MinimalParticleTransformer):
             embed_dim=model_config.embed_dim,
             representation_dim=model_config.representation_dim,
             dropout=model_config.dropout,
+            projector=model_config.projector,
         )
 
     def forward_pretrain(
@@ -2792,6 +2878,7 @@ class LeJEPATripletParticleTransformerRepresentation(MinimalParticleTransformer)
             embed_dim=model_config.embed_dim,
             representation_dim=model_config.representation_dim,
             dropout=model_config.dropout,
+            projector=model_config.projector,
         )
 
     def forward_representation(
@@ -2938,6 +3025,7 @@ class LeJEPASemiSupervisedParticleTransformerRepresentation(
             embed_dim=model_config.embed_dim,
             representation_dim=model_config.representation_dim,
             dropout=model_config.dropout,
+            projector=model_config.projector,
         )
 
     def forward_pretrain(

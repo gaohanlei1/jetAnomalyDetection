@@ -58,7 +58,9 @@ k = 1, 5, 10, 30, 100) and Mahalanobis (raw, and L2-normalised with reg 1e-5
 as in the jBOT notebook), with a bank of 1M events from the
 method's own (possibly contaminated) training pool. Optional
 `--cwola-fractions` adds a linear CWoLa probe on the frozen representation
-(ZCA-whitened, logistic regression, 1M mixture vs 1M reference). Every method
+(fp32 representations, ZCA-whitened with reference statistics; logistic regression
+trained with ONE pass over the full 5M mixture + K signal vs 5M reference, i.e. the
+IAD split, batch 4096, Adam 1e-3 cosine to 0, final weights). Every method
 is evaluated on its pre-projector embedding (JetCLR / AnomalyCLR transformer
 output, jBOT CLS token). LeJEPA is evaluated on both its representation-head
 output (the SIGReg space; plain score names) and the pre-projector backbone
@@ -89,8 +91,9 @@ public code found).
 ### Hyper-parameters (paper / official-code defaults) and deviations
 
 * **ParT** (supervised, IAD): official `JetClass_full.yaml` inputs and
-  `example_ParticleTransformer.py` architecture, Ranger lr 1e-3, batch 512,
-  `flat+decay`. Inputs are built exactly as weaver does (padding `wrap` for
+  `example_ParticleTransformer.py` architecture, Ranger, batch 512,
+  `flat+decay`; start LR 1e-3 (official) for true labels, 1e-4 for weak labels
+  (at 1e-3 the weak-label fit stays at the prior, val loss = ln 2). Inputs are built exactly as weaver does (padding `wrap` for
   features/vectors, `constant` for the mask), verified identical to a direct
   re-derivation from the ROOT branches. IAD trains for `--iad-epochs` (default 20) over the weak dataset,
   scoring the final model (weaver: best validation accuracy; see "Model
@@ -178,13 +181,16 @@ every batch carries the full class mix (JetClass shards are class-pure; the
 earlier 4-chunk pool gave sm4/LOCO batches only ~3 classes; those runs are in
 runs/benchmark_archive/v2_unstratified_loader/). Weak supervision (IAD-ParT, HL BDT) splits the same
 pool into a 5M mixture (+ K signal) and a 5M reference; the linear CWoLa probe
-uses 1M + 1M from the two halves; the kNN / Mahalanobis bank is the first 1M
+uses the same 5M + 5M halves; the kNN / Mahalanobis bank is the first 1M
 jets of the pool. Injected signal comes from the signal class' own train
 shards, which no task uses as background. Validation uses val_5M, testing a
 fixed 100k jets per class of test_20M.
-All forward passes use bf16
-autocast; contrastive / distillation losses, energies and Langevin chains are
-computed in fp32.
+Training forward passes use bf16
+autocast (contrastive / distillation losses, energies and Langevin chains in
+fp32); EVERY test-time forward pass and score is fp32 (weak-label classifier
+outputs can differ across jets by less than bf16 resolution). Finished runs are
+re-evaluated in place from their final model with `--eval-only`
+(`benchmark/make_reeval_jobs.py`, `benchmark/rescore_iad_part.py`).
 
 ## JetClass feature notes
 

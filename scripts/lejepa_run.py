@@ -53,6 +53,9 @@ class LeJEPARun:
             raise FileNotFoundError(self.checkpoint)
         self.model = build_model(restored, self.backend, self.device)
         state = read_state_dict(self.checkpoint, self.device)
+        # Checkpoints trained 2026-11-30/12-01 with the min-eig ablation code hold a
+        # duplicate (constant) copy of the Epps-Pulley buffers; drop it.
+        state = {k: v for k, v in state.items() if "lejepa_loss.univariate_test." not in k}
         result = self.model.load_state_dict(state, strict=False)
         stats = ("_feature_running_mean", "_feature_running_var", "_feature_num_batches_tracked")
         missing = [key for key in result.missing_keys if not key.endswith(stats)]
